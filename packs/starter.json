@@ -1,0 +1,33 @@
+{
+  "name": "Starter pack",
+  "note": "Used when Open Trivia DB can't be reached. Written for KiP Revamped.",
+  "questions": [
+    { "category": "Geography", "difficulty": "easy", "question": "What is the capital of Portugal?", "correct": "Lisbon", "wrong": ["Porto", "Madrid", "Coimbra"] },
+    { "category": "Geography", "difficulty": "easy", "question": "Which country is home to the city of Aarhus?", "correct": "Denmark", "wrong": ["Norway", "Sweden", "Netherlands"] },
+    { "category": "Geography", "difficulty": "medium", "question": "Which is the longest river in Europe?", "correct": "Volga", "wrong": ["Danube", "Rhine", "Dnieper"] },
+    { "category": "Geography", "difficulty": "medium", "question": "Which ocean lies between Africa and Australia?", "correct": "Indian Ocean", "wrong": ["Pacific Ocean", "Atlantic Ocean", "Southern Ocean"] },
+    { "category": "Geography", "difficulty": "hard", "question": "Which country has the most time zones, counting its overseas territories?", "correct": "France", "wrong": ["Russia", "United States", "United Kingdom"] },
+    { "category": "Science", "difficulty": "easy", "question": "What gas do plants take in from the air to make food?", "correct": "Carbon dioxide", "wrong": ["Oxygen", "Nitrogen", "Helium"] },
+    { "category": "Science", "difficulty": "easy", "question": "How many legs does a spider have?", "correct": "8", "wrong": ["6", "10", "12"] },
+    { "category": "Science", "difficulty": "medium", "question": "What is the chemical symbol for gold?", "correct": "Au", "wrong": ["Ag", "Gd", "Go"] },
+    { "category": "Science", "difficulty": "medium", "question": "Which planet has the shortest day?", "correct": "Jupiter", "wrong": ["Mercury", "Earth", "Mars"] },
+    { "category": "Science", "difficulty": "hard", "question": "What is the most abundant gas in Earth's atmosphere?", "correct": "Nitrogen", "wrong": ["Oxygen", "Argon", "Carbon dioxide"] },
+    { "category": "History", "difficulty": "easy", "question": "In which year did the Berlin Wall fall?", "correct": "1989", "wrong": ["1991", "1985", "1979"] },
+    { "category": "History", "difficulty": "medium", "question": "Which explorer led the first expedition to sail around the world?", "correct": "Ferdinand Magellan", "wrong": ["Vasco da Gama", "Christopher Columbus", "James Cook"] },
+    { "category": "History", "difficulty": "medium", "question": "Which ancient wonder stood in the city of Alexandria?", "correct": "The Lighthouse", "wrong": ["The Hanging Gardens", "The Colossus", "The Mausoleum"] },
+    { "category": "History", "difficulty": "hard", "question": "Which revolution in 1974 ended Portugal's dictatorship?", "correct": "The Carnation Revolution", "wrong": ["The Velvet Revolution", "The Rose Revolution", "The Orange Revolution"] },
+    { "category": "Video Games", "difficulty": "easy", "question": "What do you mine to make a pickaxe stronger than stone in Minecraft?", "correct": "Iron", "wrong": ["Coal", "Redstone", "Clay"] },
+    { "category": "Video Games", "difficulty": "medium", "question": "Which company makes the PlayStation?", "correct": "Sony", "wrong": ["Nintendo", "Microsoft", "Sega"] },
+    { "category": "Video Games", "difficulty": "medium", "question": "In Tetris, how many squares make up each piece?", "correct": "4", "wrong": ["3", "5", "6"] },
+    { "category": "Film", "difficulty": "easy", "question": "What kind of creature is Shrek?", "correct": "An ogre", "wrong": ["A troll", "A goblin", "A giant"] },
+    { "category": "Film", "difficulty": "medium", "question": "Which film features a ship that hits an iceberg in 1912?", "correct": "Titanic", "wrong": ["Poseidon", "Master and Commander", "Dunkirk"] },
+    { "category": "Music", "difficulty": "easy", "question": "How many strings does a standard guitar have?", "correct": "6", "wrong": ["4", "5", "8"] },
+    { "category": "Music", "difficulty": "medium", "question": "Which band released the album 'Abbey Road'?", "correct": "The Beatles", "wrong": ["The Rolling Stones", "Queen", "Pink Floyd"] },
+    { "category": "Food", "difficulty": "easy", "question": "Which country is the pastry 'pastel de nata' from?", "correct": "Portugal", "wrong": ["Spain", "France", "Italy"] },
+    { "category": "Food", "difficulty": "medium", "question": "What is the main ingredient of guacamole?", "correct": "Avocado", "wrong": ["Lime", "Tomato", "Pea"] },
+    { "category": "Sports", "difficulty": "easy", "question": "How many players does a football (soccer) team have on the pitch?", "correct": "11", "wrong": ["10", "9", "12"] },
+    { "category": "Sports", "difficulty": "medium", "question": "In which city were the first modern Olympic Games held in 1896?", "correct": "Athens", "wrong": ["Paris", "London", "Rome"] },
+    { "category": "General Knowledge", "difficulty": "easy", "question": "How many minutes are in a day?", "correct": "1440", "wrong": ["1240", "1600", "3600"] },
+    { "category": "General Knowledge", "difficulty": "medium", "question": "Which language has the most native speakers?", "correct": "Mandarin Chinese", "wrong": ["English", "Spanish", "Hindi"] }
+  ]
+}

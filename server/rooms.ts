@@ -1,5 +1,6 @@
 // Room and player bookkeeping. Pure logic with no sockets, so it can be unit-tested.
 import { randomBytes, randomUUID } from 'node:crypto';
+import * as G from './game.ts';
 import {
   MASK_MAX_CHARS, MAX_PLAYERS, MIN_PLAYERS, NAME_MAX, PLAYER_COLORS, type Phase, type RoomState,
 } from '../shared/protocol.ts';
@@ -31,6 +32,7 @@ export interface Room {
   phase: Phase;
   players: Player[];
   lastActivity: number;
+  game?: G.Game;
 }
 
 export function cleanName(raw: unknown): string {
@@ -144,13 +146,55 @@ export class Rooms {
     player.mask = dataUrl;
   }
 
-  start(room: Room): void {
+  /** Throws if the host can't start yet. Checked before fetching questions, and again when they arrive. */
+  checkStart(room: Room): void {
     if (room.phase !== 'lobby') throw new RoomError('The game has already started.');
     const online = room.players.filter(p => p.connected);
     if (online.length < MIN_PLAYERS) throw new RoomError(`Need at least ${MIN_PLAYERS} players.`);
     const waiting = online.filter(p => !p.ready).map(p => p.name);
     if (waiting.length) throw new RoomError(`Waiting for ${waiting.join(', ')} to lock in.`);
+  }
+
+  start(room: Room, questions: G.Question[]): void {
+    this.checkStart(room);
+    if (!questions.length) throw new RoomError('No questions to play.');
     room.phase = 'playing';
+    room.game = G.newGame(questions, room.players.map(p => p.id), this.now());
+  }
+
+  answer(room: Room, playerId: string, index: unknown, choice: unknown): void {
+    if (room.phase !== 'playing' || !room.game) throw new RoomError('Too late!');
+    const error = G.answer(room.game, this.player(room, playerId).id, index, choice, this.now());
+    if (error) throw new RoomError(error);
+    this.closeIfAllIn(room);
+  }
+
+  /** Ends the answer window once everyone connected has answered (also call it when someone drops). */
+  closeIfAllIn(room: Room): boolean {
+    if (room.phase !== 'playing' || !room.game) return false;
+    return G.closeIfAllIn(room.game, room.players.filter(p => p.connected).map(p => p.id), this.now());
+  }
+
+  /** Advances the game when its step is over. Returns true if anything changed. */
+  tick(room: Room): boolean {
+    if (room.phase !== 'playing' || !room.game) return false;
+    const r = G.tick(room.game, this.now());
+    if (r === 'over') room.phase = 'over';
+    if (r === 'moved') this.closeIfAllIn(room); // nobody left to wait for (e.g. everyone dropped but one)
+    return !!r;
+  }
+
+  /** Back to the lobby with the same players, still locked in, so the host can start again at once. */
+  again(room: Room): void {
+    if (room.phase !== 'over') throw new RoomError('The game is still running.');
+    room.phase = 'lobby';
+    delete room.game;
+  }
+
+  /** Each player's own answer to the current question (a reloaded phone needs it). */
+  mine(room: Room, playerId: string): { index: number; choice: number | null } | undefined {
+    if (!room.game) return;
+    return { index: room.game.index, choice: room.game.answers.get(playerId)?.choice ?? null };
   }
 
   publicState(room: Room, joinUrl: string): RoomState {
@@ -160,6 +204,7 @@ export class Rooms {
       joinUrl,
       players: room.players.map(({ id, name, color, connected, mask, ready }) =>
         ({ id, name, color, connected, hasMask: !!mask, ready })),
+      ...(room.game && { game: G.view(room.game, this.now()) }),
     };
   }
 

@@ -11,7 +11,54 @@ export const PLAYER_COLORS = [
   '#e8553d', '#f2a33a', '#f5d547', '#5cc46b', '#3fb5c9', '#4f7be8', '#9a62e0', '#e85fa8',
 ] as const;
 
-export type Phase = 'lobby' | 'playing';
+export type Phase = 'lobby' | 'playing' | 'over';
+
+// Timings are placeholders (see DESIGN.md); they get tuned in playtests.
+export const QUESTIONS_PER_GAME = 9;
+export const ANSWER_MS = 20_000;
+/** Everyone walks to their arena, then the right one lights up. */
+export const REVEAL_MS = 5_500;
+export const TALLY_MS = 4_000;
+/** A correct answer earns BASE_POINTS, plus up to SPEED_POINTS for answering fast. */
+export const BASE_POINTS = 500;
+export const SPEED_POINTS = 500;
+
+/** The four answer arenas, shared by the TV floor panels and the phone buttons. Shapes help colour-blind players. */
+export const ARENAS = [
+  { shape: '▲', color: '#d64541' },
+  { shape: '◆', color: '#3b6fd6' },
+  { shape: '●', color: '#e0a526' },
+  { shape: '■', color: '#2f9e57' },
+] as const;
+
+/**
+ * question: answers open, phones tap. reveal: characters walk to their arena, the right one lights up.
+ * tally: the counters add this question's points.
+ */
+export type Step = 'question' | 'reveal' | 'tally';
+
+export interface GameView {
+  step: Step;
+  /** 0-based question number, and how many questions the game has. */
+  index: number;
+  total: number;
+  category: string;
+  difficulty: string;
+  question: string;
+  answers: string[];
+  /** Server clock (ms). Clients correct for their own clock with serverNow. */
+  stepEndsAt: number;
+  answerEndsAt: number;
+  serverNow: number;
+  /** Who has answered. Which answer stays secret until the reveal. */
+  answered: string[];
+  /** Revealed from the reveal step on. */
+  correct?: number;
+  choices?: Record<string, number | null>;
+  gained?: Record<string, number>;
+  /** Totals. They include this question's points from the tally step on. */
+  scores: Record<string, number>;
+}
 
 export interface PublicPlayer {
   id: string;
@@ -28,6 +75,8 @@ export interface RoomState {
   phase: Phase;
   players: PublicPlayer[];
   joinUrl: string;
+  /** Present while playing, and on the final standings. */
+  game?: GameView;
 }
 
 export type Ack = { ok: true } | { ok: false; error: string };
@@ -44,10 +93,16 @@ export interface ClientToServer {
   'player:mask': (p: { dataUrl: string | null }, cb: (r: Ack) => void) => void;
   /** Lock in (needs a face) or unlock to change your look. */
   'player:ready': (p: { ready: boolean }, cb: (r: Ack) => void) => void;
+  /** Back to the lobby after the final standings, with the same players. */
+  'tv:again': (cb: (r: Ack) => void) => void;
+  /** The first tap is final. index guards against a late tap landing on the next question. */
+  'player:answer': (p: { index: number; choice: number }, cb: (r: Ack) => void) => void;
 }
 
 export interface ServerToClient {
   'room:state': (s: RoomState) => void;
   /** Sent only to the TV, plus the player's own phone. Images are too heavy to repeat in every room:state. */
   'room:mask': (p: { playerId: string; dataUrl: string | null }) => void;
+  /** Only to the player: their own answer, so a reloaded phone still shows it before the reveal. */
+  'game:mine': (p: { index: number; choice: number | null }) => void;
 }

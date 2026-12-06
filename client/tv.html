@@ -44,13 +44,59 @@
     html, body { overflow: auto; }
     body { grid-template-columns: 1fr; grid-template-rows: 60dvh auto; }
   }
-  .playing #lobby { display: none; }
-  #started { display: none; }
-  .playing #started { display: block; }
+  /* ---- phases ---- */
+  #game, #over { display: none; width: 100%; }
+  [data-phase=playing] #lobby, [data-phase=over] #lobby { display: none; }
+  [data-phase=playing] #game { display: block; }
+  [data-phase=over] #over { display: block; }
+  .nameplate.answered::before { content: '🔒 '; }
+
+  /* ---- question box (over the stage) ---- */
+  #qbox { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); width: min(92%, 1100px);
+          background: var(--panel); border-radius: 18px; padding: 16px 24px 14px; box-shadow: 0 6px 24px rgba(0,0,0,0.15);
+          display: none; }
+  [data-phase=playing] #qbox { display: block; }
+  #qnum { margin: 0; color: var(--muted); font-weight: 700; font-size: 16px; }
+  #qtext { margin: 4px 0 10px; font-size: clamp(20px, 2.3vw, 34px); font-weight: 800; line-height: 1.2; }
+  .qtimer { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; }
+  #qtimer { height: 100%; background: var(--accent); transform-origin: left; }
+  #qbox.done .qtimer { opacity: 0.3; }
+
+  /* ---- answer arenas: labels hang under each panel ---- */
+  .arena-label { background: var(--a); color: #fff; font-weight: 800; font-size: clamp(15px, 1.4vw, 22px);
+                 padding: 6px 14px; border-radius: 12px; max-width: 16vw; text-align: center; line-height: 1.2;
+                 text-shadow: 0 1px 2px rgba(0,0,0,0.35); box-shadow: 0 3px 10px rgba(0,0,0,0.2);
+                 transition: opacity 0.3s, transform 0.3s; }
+  .arena-label b { margin-right: 8px; }
+  .arena-label.off { opacity: 0.35; }
+  .arena-label.right { transform: scale(1.15); outline: 4px solid #fff; }
+  .arena-label[hidden] { display: none; }
+
+  /* ---- "+750" over a head ---- */
+  .pop { font-weight: 900; font-size: 26px; color: #fff; text-shadow: 0 2px 0 #2f9e57, 0 0 10px rgba(0,0,0,0.4);
+         opacity: 0; pointer-events: none; }
+  .pop.show { animation: pop 2.2s ease-out forwards; }
+  @keyframes pop { 0% { opacity: 0; transform: translateY(20px) scale(0.6); } 15% { opacity: 1; transform: translateY(0) scale(1.15); }
+                   75% { opacity: 1; transform: translateY(-10px) scale(1); } 100% { opacity: 0; transform: translateY(-30px); } }
+
+  /* ---- scoreboards ---- */
+  .board { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; width: 100%; }
+  .board li { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; text-align: left;
+              padding: 10px 14px; border-radius: 12px; background: #fff; border-left: 8px solid var(--player); font-weight: 700; }
+  .board li.offline { opacity: 0.5; }
+  .board li.in .name::after { content: ' 🔒'; }
+  .board .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .board .gain { color: #2f9e57; font-weight: 800; }
+  .board .score { font: 800 22px/1 ui-monospace, monospace; min-width: 4.5ch; text-align: right; }
+  #final li:first-child { font-size: 22px; background: #fff7d6; }
+  #winner { font-size: 32px; }
+  .ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); font-size: 15px; padding: 8px 14px; }
 </style>
 </head>
 <body>
-<div id="stage"><div id="labels"></div><div id="status">Loading…</div></div>
+<div id="stage"><div id="labels"></div><div id="status">Loading…</div>
+  <div id="qbox"><p id="qnum"></p><p id="qtext"></p><div class="qtimer"><div id="qtimer"></div></div></div>
+</div>
 <aside>
   <div id="lobby">
     <h1>Join on your phone</h1>
@@ -65,10 +111,18 @@
     <p id="error"></p>
     <p class="muted">Page stuck loading? If the browser asks about <b>nearby devices</b> or the <b>local network</b>, tap Allow.</p>
   </div>
-  <div id="started">
-    <h1>Game starting…</h1>
-    <p class="muted">The rounds are the next milestone.</p>
+  <div id="game">
+    <h1>Scores</h1>
+    <ol class="board" id="board"></ol>
   </div>
+  <div id="over">
+    <h1 id="winner"></h1>
+    <ol class="board" id="final"></ol>
+    <p></p>
+    <button id="again">Play again</button>
+    <p class="muted">Same players, back to the lobby.</p>
+  </div>
+  <button class="ghost" id="mute">🔊 Host voice on</button>
 </aside>
 <script type="module" src="/tv/main.ts"></script>
 </body>

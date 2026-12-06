@@ -1,6 +1,6 @@
 import { socket, session, local } from '../net.ts';
 import { cropFace } from './crop.ts';
-import { PLAYER_COLORS, type RoomState } from '../../shared/protocol.ts';
+import { ANSWER_MS, ARENAS, PLAYER_COLORS, type GameView, type RoomState } from '../../shared/protocol.ts';
 
 interface Seat { code: string; token: string; name: string }
 
@@ -14,8 +14,8 @@ codeIn.value = new URLSearchParams(location.search).get('r') ?? session.get<Seat
 nameIn.value = local.get<string>('kip.name') ?? '';
 (codeIn.value ? nameIn : codeIn).focus();
 
-function show(id: 'join' | 'lobby' | 'playing') {
-  for (const s of ['join', 'lobby', 'playing']) $(s).hidden = s !== id;
+function show(id: 'join' | 'lobby' | 'playing' | 'over') {
+  for (const s of ['join', 'lobby', 'playing', 'over']) $(s).hidden = s !== id;
 }
 
 function join(code: string, name: string, token?: string) {
@@ -107,8 +107,126 @@ socket.on('room:state', (state: RoomState) => {
     b.disabled = state.players.some(p => p.id !== mine.id && p.color === c);
   }
   renderReady(mine.hasMask, mine.ready);
-  show(state.phase === 'lobby' ? 'lobby' : 'playing');
+  show(state.phase === 'lobby' ? 'lobby' : state.phase);
+  if (state.game) renderGame(state, state.game);
 });
+
+// ---- in game ----
+const ordinal = (n: number) => {
+  const s = ['th', 'st', 'nd', 'rd'], v = n % 100;
+  return n + (s[(v - 20) % 10] ?? s[v] ?? s[0]);
+};
+const fmt = (n: number) => n.toLocaleString('en');
+/** Rank counting ties: two players on 900 are both 1st. */
+const rankOf = (scores: Record<string, number>, id: string) => 1 + Object.values(scores).filter(s => s > (scores[id] ?? 0)).length;
+
+let myChoice: { index: number; choice: number | null } = { index: -1, choice: null };
+let shown = -1; // which question the answer buttons were built for
+let clockOffset = 0; // server clock minus ours
+let answerEndsAt = 0;
+let current: GameView | undefined;
+
+const answerBtns = $('answers');
+function buildAnswers(g: GameView) {
+  answerBtns.replaceChildren(...g.answers.map((text, i) => {
+    const b = document.createElement('button');
+    b.style.setProperty('--a', ARENAS[i].color);
+    const shape = document.createElement('span');
+    shape.className = 'shape';
+    shape.textContent = ARENAS[i].shape;
+    const label = document.createElement('span');
+    label.textContent = text;
+    const tag = document.createElement('span');
+    b.append(shape, label, tag);
+    b.onclick = () => pick(i);
+    return b;
+  }));
+  shown = g.index;
+}
+
+function pick(choice: number) {
+  const g = current;
+  if (!g || g.step !== 'question' || myChoice.index === g.index) return;
+  myChoice = { index: g.index, choice }; // show it at once; the server confirms or refuses
+  paintAnswers(g);
+  navigator.vibrate?.(30);
+  socket.emit('player:answer', { index: g.index, choice }, r => {
+    $('playError').textContent = r.ok ? '' : r.error;
+    if (!r.ok && current?.index === g.index && current.step === 'question') {
+      myChoice = { index: -1, choice: null };
+      paintAnswers(current);
+    }
+  });
+}
+
+function paintAnswers(g: GameView) {
+  const mine = myChoice.index === g.index ? myChoice.choice : null;
+  const revealed = g.correct !== undefined;
+  answerBtns.classList.toggle('locked', mine !== null || g.step !== 'question');
+  answerBtns.classList.toggle('revealed', revealed);
+  [...answerBtns.children].forEach((b, i) => {
+    b.classList.toggle('mine', i === mine);
+    b.classList.toggle('right', revealed && i === g.correct);
+    (b as HTMLButtonElement).disabled = g.step !== 'question' || mine !== null;
+    b.lastElementChild!.textContent = revealed && i === g.correct ? '✓' : i === mine ? 'you' : '';
+  });
+}
+
+function renderGame(state: RoomState, g: GameView) {
+  current = g;
+  clockOffset = g.serverNow - Date.now();
+  answerEndsAt = g.answerEndsAt;
+  const id = me!.id;
+  if (state.phase === 'over') return renderOver(state, g);
+
+  if (shown !== g.index) { buildAnswers(g); $('playError').textContent = ''; }
+  $('qnum').textContent = `Question ${g.index + 1} of ${g.total}`;
+  $('qcat').textContent = g.category;
+  $('qtext').textContent = g.question;
+  paintAnswers(g);
+
+  const verdict = $('verdict');
+  const mine = myChoice.index === g.index ? myChoice.choice : null;
+  if (g.step === 'question') {
+    verdict.className = 'card verdict';
+    verdict.textContent = mine !== null ? 'Locked in. Watch the TV!' : '';
+  } else {
+    const gained = g.gained?.[id] ?? 0;
+    const right = g.choices?.[id] === g.correct;
+    verdict.className = `card verdict ${right ? 'good' : 'bad'}`;
+    verdict.textContent = right ? `Correct! +${fmt(gained)}`
+      : g.choices?.[id] == null ? `Too slow! It was ${ARENAS[g.correct!].shape} ${g.answers[g.correct!]}`
+      : `Wrong! It was ${ARENAS[g.correct!].shape} ${g.answers[g.correct!]}`;
+  }
+  const score = g.scores[id] ?? 0;
+  $('myScore').textContent = `${fmt(score)} points · ${ordinal(rankOf(g.scores, id))} of ${Object.keys(g.scores).length}`;
+}
+
+function renderOver(state: RoomState, g: GameView) {
+  const id = me!.id;
+  const rank = rankOf(g.scores, id);
+  $('place').textContent = rank === 1 ? 'You won! 🏆' : `You came ${ordinal(rank)}`;
+  $('finalScore').textContent = `${fmt(g.scores[id] ?? 0)} points`;
+  const rows = [...state.players].sort((a, b) => (g.scores[b.id] ?? 0) - (g.scores[a.id] ?? 0)).map(p => {
+    const li = document.createElement('li');
+    li.textContent = `${p.name} · ${fmt(g.scores[p.id] ?? 0)}`;
+    li.classList.toggle('me-row', p.id === id);
+    return li;
+  });
+  $('standings').replaceChildren(...rows);
+}
+
+socket.on('game:mine', m => {
+  myChoice = m;
+  if (current) paintAnswers(current);
+});
+
+// The timer bar runs on the server's clock, so every phone and the TV agree on when time is up.
+(function tickTimer() {
+  const left = current?.step === 'question' ? Math.max(0, answerEndsAt - (Date.now() + clockOffset)) : 0;
+  $('timerBar').style.transform = `scaleX(${left / ANSWER_MS})`;
+  requestAnimationFrame(tickTimer);
+})();
 
 // On every (re)connect, take our seat back with the saved token.
 socket.on('connect', () => {

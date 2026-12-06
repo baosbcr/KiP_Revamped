@@ -8,6 +8,8 @@ const GEAR = /Shield|Sword|Helmet|Cape/;
 const TINTED = /_(Body|ArmLeft|ArmRight|LegLeft|LegRight)$/;
 const LOOPING = /Idle|Walking|Running|ing$/;
 export const IDLE = 'Unarmed_Idle';
+const WALK = 'Walking_A';
+const TURN_RATE = 10; // how fast they turn to face where they're going (per second)
 
 /**
  * Recolours a KayKit part: the texture keeps only its brightness (the shading detail), and material.color supplies
@@ -67,6 +69,11 @@ export class Avatar {
   private mask = new THREE.Group();
   private maskFront = new THREE.MeshStandardMaterial({ alphaTest: 0.5, roughness: 0.85, side: THREE.FrontSide });
   private maskLoad = 0; // guards against an older photo finishing its load after a newer one
+  private pop = document.createElement('div');
+  private target?: THREE.Vector3;
+  private speed = 2;
+  private arrive: string[] = [];
+  private facing = 0; // the heading they turn towards; 0 faces the camera
 
   constructor(gltf: GLTF) {
     const model = clone(gltf.scene);
@@ -100,6 +107,50 @@ export class Avatar {
     const tag = new CSS2DObject(this.label);
     tag.position.set(0, this.height + 0.15, 0);
     this.root.add(tag);
+
+    // The renderer positions the outer element with a transform, so the animation runs on an inner one.
+    this.pop.className = 'pop';
+    const popBox = document.createElement('div');
+    popBox.append(this.pop);
+    const pop = new CSS2DObject(popBox);
+    pop.position.set(0, this.height + 0.7, 0);
+    this.root.add(pop);
+  }
+
+  /** Puts them somewhere at once (a TV reload), facing the camera. */
+  place(x: number, z: number) {
+    this.target = undefined;
+    this.root.position.set(x, 0, z);
+    this.root.rotation.y = this.facing = 0;
+  }
+
+  /**
+   * Walks to (x, z) so as to arrive in about `seconds`, then turns to the camera and plays `arrive` (idle by default).
+   * Already there: just plays `arrive`.
+   */
+  walkTo(x: number, z: number, seconds = 1.6, ...arrive: string[]) {
+    const to = new THREE.Vector3(x, 0, z);
+    if (this.target && this.target.distanceTo(to) < 0.05) return; // already on the way
+    const dist = to.distanceTo(this.root.position);
+    this.arrive = arrive.length ? arrive : [IDLE];
+    if (dist < 0.05) {
+      if (this.target) { this.target = undefined; this.facing = 0; }
+      if (arrive.length) this.play(...(arrive as [string, ...string[]]));
+      return;
+    }
+    this.target = to;
+    this.speed = Math.min(4, Math.max(1.2, dist / seconds));
+    this.play(WALK);
+  }
+
+  get walking() { return !!this.target; }
+
+  /** A "+750" that floats up above the head. */
+  showGain(points: number) {
+    this.pop.textContent = points > 0 ? `+${points.toLocaleString('en')}` : '';
+    this.pop.classList.remove('show');
+    void this.pop.offsetWidth; // restart the CSS animation
+    if (points > 0) this.pop.classList.add('show');
   }
 
   /** Plays clips in order. Every clip but the last plays once. The last one loops if it's a looping kind. */
@@ -172,8 +223,32 @@ export class Avatar {
   setName(name: string) { this.label.textContent = name; }
   setOffline(offline: boolean) { this.label.classList.toggle('offline', offline); }
   setReady(ready: boolean) { this.label.classList.toggle('ready', ready); }
+  /** In game: this player has locked in an answer (which one stays secret). */
+  setAnswered(answered: boolean) { this.label.classList.toggle('answered', answered); }
 
-  update(dt: number) { this.mixer.update(dt); }
+  update(dt: number) {
+    if (this.target) {
+      const p = this.root.position;
+      const dx = this.target.x - p.x, dz = this.target.z - p.z;
+      const dist = Math.hypot(dx, dz);
+      const step = this.speed * dt;
+      if (dist <= step) {
+        p.copy(this.target);
+        this.target = undefined;
+        this.facing = 0;
+        this.play(...(this.arrive as [string, ...string[]]));
+      } else {
+        p.x += (dx / dist) * step;
+        p.z += (dz / dist) * step;
+        this.facing = Math.atan2(dx, dz);
+      }
+    }
+    // Turn the short way round towards the heading.
+    const r = this.root.rotation;
+    const diff = Math.atan2(Math.sin(this.facing - r.y), Math.cos(this.facing - r.y));
+    r.y += diff * Math.min(1, dt * TURN_RATE);
+    this.mixer.update(dt);
+  }
 
-  dispose() { this.label.remove(); this.mixer.stopAllAction(); this.maskFront.map?.dispose(); }
+  dispose() { this.label.remove(); this.pop.parentElement?.remove(); this.mixer.stopAllAction(); this.maskFront.map?.dispose(); }
 }

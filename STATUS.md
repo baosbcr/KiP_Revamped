@@ -1,4 +1,4 @@
-# Status (2026-10-28)
+# Status (2026-12-05)
 
 Pilot skeleton works: TV lobby (QR code, coloured 3D characters), phone join, colour pick, and rejoin after a reload or
 dropout. Tested with simulated phones in a browser. Design: [DESIGN.md](DESIGN.md).
@@ -16,6 +16,15 @@ and its owner, and comes back after TV or phone reloads. Works on João's Pixel.
 they unlock). The TV shows ✓ and "waiting for …". Start needs every *connected* player locked in (min 2). Offline players
 don't block the start. The server enforces all of it.
 
+**Question loop (2026-12-05):** 9 questions per game from Open Trivia DB (one session token per server, so no
+repeats over an evening), falling back to `packs/starter.json` when offline. Each question: 20 s answer window (ends
+early once every connected player has answered), then everyone walks into their answer arena and the right one lights up,
+then one combined tally (500 base + up to 500 for speed). Then final standings, and "Play again" back to the lobby with
+the same players. The host reads the question aloud with the browser's voice (mute button on the TV). Played through in
+the browser with two simulated phones, including TV reloads mid-question. **Not yet tried on real phones or a real TV.**
+Timings are placeholders in `shared/protocol.ts`.
+
 ## Next
-1. Next milestone: the core question loop (OpenTDB, 4 arenas, timer, speed scoring, tally).
-2. Next milestone (pick one): the core question loop (OpenTDB, 4 arenas, timer, speed scoring, tally) or selfie masks.
+1. Playtest the loop on real phones, then tune timings and the camera.
+2. Next milestone: the topic wheel (votes + wheel powers), so players pick categories.
+3. Then the Power Plays and box delivery.

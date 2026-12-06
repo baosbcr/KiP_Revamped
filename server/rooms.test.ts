@@ -1,10 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Rooms, RoomError, cleanName } from './rooms.ts';
-import { MAX_PLAYERS } from '../shared/protocol.ts';
+import { ANSWER_MS, MAX_PLAYERS, REVEAL_MS, TALLY_MS } from '../shared/protocol.ts';
+import { ALL_IN_BEAT_MS, pointsFor, type Question } from './game.ts';
+import { fromPack, shuffle, toQuestion } from './questions.ts';
 import type { Room, Player } from './rooms.ts';
 
 const FACE = 'data:image/jpeg;base64,' + 'A'.repeat(100);
+const Q = (correct = 0): Question => ({ category: 'Test', difficulty: 'easy', question: '?', answers: ['a', 'b', 'c', 'd'], correct });
 /** Gives a player a face and locks them in, the way a phone would. */
 function lockIn(rooms: Rooms, room: Room, player: Player) {
   rooms.setMask(room, player.id, FACE);
@@ -61,7 +64,7 @@ test('newcomers cannot join after the start, but dropped players can rejoin', ()
   const b = rooms.join(room.code, 'B').player;
   lockIn(rooms, room, a);
   lockIn(rooms, room, b);
-  rooms.start(room);
+  rooms.start(room, [Q()]);
   assert.throws(() => rooms.join(room.code, 'C'), /started/);
   a.connected = false;
   assert.equal(rooms.join(room.code, 'A').player.id, a.id);
@@ -76,11 +79,11 @@ test('start needs two connected players, all locked in', () => {
   lockIn(rooms, room, a);
   b.connected = false;
   c.connected = false;
-  assert.throws(() => rooms.start(room), /at least 2/);
+  assert.throws(() => rooms.start(room, [Q()]), /at least 2/);
   b.connected = true;
-  assert.throws(() => rooms.start(room), /Waiting for B to lock in/);
+  assert.throws(() => rooms.start(room, [Q()]), /Waiting for B to lock in/);
   lockIn(rooms, room, b);
-  rooms.start(room); // Cat is offline, so they don't hold the game up
+  rooms.start(room, [Q()]); // Cat is offline, so they don't hold the game up
   assert.equal(room.phase, 'playing');
 });
 
@@ -141,4 +144,116 @@ test('the TV can resume only with its token', () => {
   const room = rooms.create();
   assert.equal(rooms.resumeTv(room.code, room.tvToken), room);
   assert.throws(() => rooms.resumeTv(room.code, 'nope'), /no longer/);
+});
+
+/** A started two-player game on a controllable clock. */
+function started(questions: Question[]) {
+  const clock = { t: 1_000 };
+  const rooms = new Rooms(() => clock.t);
+  const room = rooms.create();
+  const a = rooms.join(room.code, 'A').player;
+  const b = rooms.join(room.code, 'B').player;
+  lockIn(rooms, room, a);
+  lockIn(rooms, room, b);
+  rooms.start(room, questions);
+  return { clock, rooms, room, a, b };
+}
+
+test('speed scoring: full bonus at once, base points at the buzzer', () => {
+  assert.equal(pointsFor(0), 1000);
+  assert.equal(pointsFor(ANSWER_MS / 2), 750);
+  assert.equal(pointsFor(ANSWER_MS), 500);
+  assert.equal(pointsFor(ANSWER_MS * 2), 500);
+});
+
+test('answers stay secret until the reveal, then one tally adds the points', () => {
+  const { clock, rooms, room, a, b } = started([Q(2), Q(0)]);
+  clock.t += ANSWER_MS / 2;
+  rooms.answer(room, a.id, 0, 2); // right, halfway
+  let view = rooms.publicState(room, '').game!;
+  assert.deepEqual(view.answered, [a.id]);
+  assert.equal(view.correct, undefined);
+  assert.equal(view.choices, undefined);
+
+  rooms.answer(room, b.id, 0, 1); // wrong; everyone's in, so the window closes after a short beat
+  assert.equal(room.game!.stepEndsAt, clock.t + ALL_IN_BEAT_MS);
+  assert.equal(rooms.tick(room), false);
+  clock.t += ALL_IN_BEAT_MS;
+  assert.equal(rooms.tick(room), true);
+  view = rooms.publicState(room, '').game!;
+  assert.equal(view.step, 'reveal');
+  assert.equal(view.correct, 2);
+  assert.deepEqual(view.choices, { [a.id]: 2, [b.id]: 1 });
+  assert.deepEqual(view.gained, { [a.id]: 750, [b.id]: 0 });
+  assert.deepEqual(view.scores, { [a.id]: 0, [b.id]: 0 }); // not added until the tally
+
+  clock.t += REVEAL_MS;
+  rooms.tick(room);
+  view = rooms.publicState(room, '').game!;
+  assert.equal(view.step, 'tally');
+  assert.deepEqual(view.scores, { [a.id]: 750, [b.id]: 0 });
+
+  clock.t += TALLY_MS;
+  rooms.tick(room);
+  view = rooms.publicState(room, '').game!;
+  assert.equal(view.step, 'question');
+  assert.equal(view.index, 1);
+  assert.deepEqual(view.answered, []);
+});
+
+test('the first answer is final, and late or stale taps are refused', () => {
+  const { clock, rooms, room, a, b } = started([Q(), Q()]);
+  assert.throws(() => rooms.answer(room, a.id, 1, 0), /Too late/); // a tap meant for another question
+  assert.throws(() => rooms.answer(room, a.id, 0, 4), /went wrong/);
+  assert.throws(() => rooms.answer(room, a.id, 0, '1'), /went wrong/);
+  rooms.answer(room, a.id, 0, 0);
+  assert.throws(() => rooms.answer(room, a.id, 0, 1), /already/);
+  clock.t += ANSWER_MS + 1;
+  assert.throws(() => rooms.answer(room, b.id, 0, 0), /Too late/);
+  rooms.tick(room);
+  assert.deepEqual(rooms.publicState(room, '').game!.gained, { [a.id]: 1000, [b.id]: 0 });
+});
+
+test('a dropped player does not hold up the answer window', () => {
+  const { clock, rooms, room, a, b } = started([Q()]);
+  rooms.answer(room, a.id, 0, 0);
+  assert.equal(room.game!.stepEndsAt, clock.t + ANSWER_MS);
+  b.connected = false;
+  assert.equal(rooms.closeIfAllIn(room), true);
+  assert.equal(room.game!.stepEndsAt, clock.t + ALL_IN_BEAT_MS);
+});
+
+test('after the last tally the game is over, and the host can go again', () => {
+  const { clock, rooms, room, a } = started([Q()]);
+  rooms.answer(room, a.id, 0, 0);
+  for (const ms of [ANSWER_MS, REVEAL_MS, TALLY_MS]) { clock.t += ms; rooms.tick(room); }
+  assert.equal(room.phase, 'over');
+  assert.equal(rooms.publicState(room, '').game!.scores[a.id], 1000);
+  assert.equal(rooms.tick(room), false);
+  rooms.again(room);
+  assert.equal(room.phase, 'lobby');
+  assert.equal(rooms.publicState(room, '').game, undefined);
+  rooms.start(room, [Q()]); // still locked in, so it can start straight away
+});
+
+test('a phone gets its own answer back after a reload', () => {
+  const { rooms, room, a, b } = started([Q()]);
+  rooms.answer(room, a.id, 0, 3);
+  assert.deepEqual(rooms.mine(room, a.id), { index: 0, choice: 3 });
+  assert.deepEqual(rooms.mine(room, b.id), { index: 0, choice: null });
+});
+
+test('questions: shuffled answers keep track of the right one, and the local pack is valid', () => {
+  const seq = [0.9, 0.1, 0.5];
+  let i = 0;
+  const q = toQuestion({ category: 'c', difficulty: 'easy', question: 'q', correct: 'yes', wrong: ['n1', 'n2', 'n3'] }, () => seq[i++ % 3]);
+  assert.equal(q.answers[q.correct], 'yes');
+  assert.deepEqual([...shuffle([1, 2, 3, 4])].sort(), [1, 2, 3, 4]);
+  const pack = fromPack(100);
+  assert.ok(pack.length >= 9);
+  for (const p of pack) {
+    assert.equal(p.answers.length, 4);
+    assert.equal(new Set(p.answers).size, 4);
+    assert.ok(p.correct >= 0);
+  }
 });

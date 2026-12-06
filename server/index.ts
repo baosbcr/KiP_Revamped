@@ -5,7 +5,8 @@ import { networkInterfaces } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { Server, type Socket } from 'socket.io';
 import { Rooms, RoomError, type Room } from './rooms.ts';
-import type { ClientToServer, ServerToClient } from '../shared/protocol.ts';
+import { questionsForGame } from './questions.ts';
+import { QUESTIONS_PER_GAME, type ClientToServer, type ServerToClient } from '../shared/protocol.ts';
 
 const PORT = Number(process.env.PORT ?? 3000);
 const isProd = process.env.NODE_ENV === 'production';
@@ -41,8 +42,30 @@ if (isProd) {
 
 const log = (room: Room, msg: string) => console.log(`[${room.code}] ${msg}`);
 
+/** Rooms fetching questions right now, so a double click doesn't start two games. */
+const starting = new Set<string>();
+
+// One timer per room, always set for the end of the current game step.
+const stepTimers = new Map<string, NodeJS.Timeout>();
+
+function schedule(room: Room) {
+  clearTimeout(stepTimers.get(room.code));
+  stepTimers.delete(room.code);
+  if (room.phase !== 'playing' || !room.game) return;
+  const wait = Math.max(0, room.game.stepEndsAt - Date.now());
+  stepTimers.set(room.code, setTimeout(() => {
+    if (rooms.tick(room)) {
+      const g = room.game!;
+      log(room, room.phase === 'over' ? 'game over' : `question ${g.index + 1}: ${g.step}`);
+    }
+    broadcast(room);
+  }, wait));
+}
+
+/** Sends the room state to everyone, and re-arms the step timer to match it. */
 function broadcast(room: Room) {
   io.to(room.code).emit('room:state', rooms.publicState(room, joinUrl(room.code)));
+  schedule(room);
 }
 
 /** Sends every face mask to one socket: a TV that just (re)attached. */
@@ -98,8 +121,34 @@ io.on('connection', (socket: GameSocket) => {
 
   socket.on('tv:start', safe(cb => {
     const room = roomOf(socket, 'tv');
-    rooms.start(room);
+    rooms.checkStart(room);
+    if (starting.has(room.code)) throw new RoomError('Starting…');
+    starting.add(room.code);
+    questionsForGame(QUESTIONS_PER_GAME, msg => log(room, msg)).then(({ questions, source }) => {
+      try {
+        rooms.start(room, questions); // checks again: someone may have unlocked while we fetched
+        log(room, `game started: ${questions.length} questions from ${source}`);
+        cb({ ok: true });
+        broadcast(room);
+      } catch (err) {
+        cb({ ok: false, error: err instanceof RoomError ? err.message : 'Something went wrong.' });
+      }
+    }).finally(() => starting.delete(room.code));
+  }));
+
+  socket.on('tv:again', safe(cb => {
+    const room = roomOf(socket, 'tv');
+    rooms.again(room);
     cb({ ok: true });
+    broadcast(room);
+  }));
+
+  socket.on('player:answer', safe((p, cb) => {
+    const room = roomOf(socket, 'player');
+    const playerId = socket.data.playerId!;
+    rooms.answer(room, playerId, p?.index, p?.choice);
+    cb({ ok: true });
+    socket.emit('game:mine', rooms.mine(room, playerId)!);
     broadcast(room);
   }));
 
@@ -113,6 +162,8 @@ io.on('connection', (socket: GameSocket) => {
     broadcast(room);
     // A reloaded phone gets its own face back, so its preview survives.
     if (player.mask) socket.emit('room:mask', { playerId: player.id, dataUrl: player.mask });
+    const mine = rooms.mine(room, player.id);
+    if (mine) socket.emit('game:mine', mine);
   }));
 
   socket.on('player:color', safe((p, cb) => {
@@ -150,12 +201,15 @@ io.on('connection', (socket: GameSocket) => {
     if (player && player.socketId === socket.id) {
       player.connected = false;
       log(room, `${player.name} dropped`);
+      rooms.closeIfAllIn(room); // don't keep everyone waiting on a phone that left
       broadcast(room);
     }
   });
 });
 
-setInterval(() => rooms.sweep(30 * 60_000), 60_000).unref();
+setInterval(() => {
+  for (const code of rooms.sweep(30 * 60_000)) { clearTimeout(stepTimers.get(code)); stepTimers.delete(code); }
+}, 60_000).unref();
 
 // '::' listens on IPv6 and IPv4 at once. IPv6 is a useful second path on networks where IPv4 misbehaves
 // (an address clash on the home LAN hid a phone's IPv4 replies, 2026-10-29).
