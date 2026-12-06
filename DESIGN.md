@@ -6,9 +6,16 @@ Timings are placeholders. They get tuned once the game runs.
 - **Audience:** a private pilot with friends, then an open-source release. Memes and assets get cleaned up before release.
 - **Roles:** João designs and playtests, Claude builds. There is no deadline, so quality comes before speed.
 - **Setup:** a laptop on HDMI runs the server and the TV page. Phones join over the home Wi-Fi.
+- **Phone controller: always landscape** (2026-12-06), in every stage, not only the special rounds. The current
+  phone page doesn't handle orientation yet.
 - **Players:** usually 6–8, so timings and the arena layout are tuned for a full house. A game lasts about 30 min.
 - **Content:** English only. Questions come from Open Trivia DB.
 - **Look:** the KayKit chunky toy style.
+  - **The characters are the stars of the show** and the main visual draw (2026-12-05). Art effort goes into each
+    player's costume gimmick around their selfie mask, their acting, and lighting them; the camera keeps them big.
+  - **Backgrounds are interesting but tone-defined** (2026-12-05): lots of shape, all in one hue per room, low
+    contrast, so they never compete with the characters. Saturated colour is kept for players, answers and gold.
+    Exception: the finale may be loud. Reference board: https://claude.ai/artifact/DLJmg81d5SwaoFN3u22i4a
 - **Host:** a KayKit character with a TTS voice, read through a swappable voice adapter. The pilot starts with
   the browser's built-in voices (Edge's "Natural" voices are good), and Kokoro/Piper can run locally later for
   better offline voices. Reading never blocks: the answer timer runs while the host speaks.
@@ -37,7 +44,8 @@ custom clips (kiss, body pillow), teams/audience, remote play, host as player, m
 **Dead time** = after a player has locked in an answer, and the whole topic-wheel phase.
 
 ## Loop (draft)
-Lobby → [topic wheel → stage with the answer options → debuff boxes thrown and exploded → question → reveal] × N
+Lobby → [topic wheel → portal jump → pick your Power Plays → land on the question stage → boxes drop from the portal,
+thrown and exploded → question → reveal] × N
 → special rounds → finale. The move into the question stage has no animation for now.
 **Ground portals are the transition between rounds.**
 
@@ -45,6 +53,20 @@ Lobby → [topic wheel → stage with the answer options → debuff boxes thrown
 - The categories on offer (the KiP "doors") become chunks of a wheel of fortune. Each has a base size,
   and **each vote enlarges that chunk**. Chance always decides; votes only tilt the odds.
 - The wheel spins for a fixed time, then **stops abruptly** at timeout. The chunk under the pointer is the next topic.
+- **The wheel becomes the portal** (2026-12-05). The stage, side on, seen from an angle so the players and the wheel
+  are both readable:
+
+  ```
+   players          gap        [wheel]  ->  (( portal ))
+  ---------  jump  -----   ----------------------------
+  ```
+  1. The wheel stands **upright** at the far end, facing the camera, while players stand on their platform voting and
+     firing powers.
+  2. When it stops, the winning slice **conquers the wheel**: it grows until it fills the whole pie.
+  3. The wheel **falls flat** onto the floor and **grows into the ground portal**.
+  4. Everyone walks from the platform towards it and jumps down into the portal, which leads to the question stage.
+  - **The gap exists only for the cliff-push gag.** Normally the path is flat. When someone holds that gag, the floor
+    splits open into a gap (`Jump_Full_Long` to cross it), so its appearance is itself a tease: someone's about to go over. Like KiP's doors, this is the "where are we going next" stage.
 - **Wheel powers**: handed out at random at game start, one use each, playable while the wheel spins.
 
 | Power | Effect |
@@ -66,14 +88,145 @@ Lobby → [topic wheel → stage with the answer options → debuff boxes thrown
   mask goes up when the bet segment starts. Bets and parties make that player's count a bit longer, but they
   never add a second round of tallying. A question with no Bet or Party has no extra time at all.
 
+- **Layout and flow, approved 2026-12-05** (from the stage-3 storyboard):
+  - Players land on a **landing strip at the back** and walk onto their tray at time-up, towards the camera, so faces
+    stay visible and nobody can copy.
+  - Boxes happen on the landing strip, in close-up, before the question; the camera then pans out. The ink stains stay
+    visible all through the question.
+  - **Answers appear with the question**, not before: the trays stay blank during the boxes, so nobody reads ahead.
+  - **Scores live in a bottom strip of face chips**, so the whole screen is the stage. A side panel is the fallback if
+    8 chips crowd the bottom.
+  - **The timer is an object** on the back wall (e.g. an hourglass), not a UI bar.
+  - Front-row heads must not cover back-row answers: the camera sits high enough to see over them, and each answer is
+    printed towards the front lip of its tray, where feet don't go. That high angle is the default: **the camera can
+    pan to a different angle for gags** (2026-12-05).
+
+## Ghost questions (normal rounds, from Dr.Why, 2026-12-05)
+- Sometimes a normal question has **no correct answer**, and you have to flag that.
+- **The host warns beforehand** that there might be ghost questions. **The warning can be a dud**: no ghost shows up.
+
+## Bounce-back scoring (normal rounds, from Dr.Why; decided 2026-12-06)
+What João liked in Dr.Why that KiP didn't have: a clear way to bounce back. **Wrong answers cost points, and the cost
+grows with your score**: a leader who answers wrong is punished hard, a player with few points only a little.
+**It's a normal-round rule** (2026-12-06), not used in the special rounds or the finale. The cost curve is still to
+be tuned. Today the code scores a wrong answer 0.
+
+## Back to the wheel: trapdoors (2026-12-05)
+- After the tally, the floor tiles under the players (the answer trays, and the floor where anyone who didn't answer
+  stands) **drop open like trapdoors**, and everyone falls through. They land on the wheel stage's platform from above.
+- Lots of gag room here (ideas, cosmetic, all optional):
+  - Someone hangs on to the edge for a beat, scrambles, and loses their grip.
+  - One tray sticks shut; the player hops on it twice, then it drops.
+  - A trapdoor seizes (jams). Something or someone (a boxing glove on a spring, a giant broom, the host) shoves the
+    players left standing on it into one of the trapdoors that did open.
+  - A player is mid-cheer when the floor goes.
+  - Landing: one lands on their feet, one face-first, one on top of someone else.
+
 ## Special rounds
-- Sorting, Linking (+ more ideas to come).
+**Same as KiP** (2026-12-05). KiP's order, 12 rounds: Q1-3, **Linking**, Q4-6, **Sorting**, Q7-9, Pyramid finale.
+This matches our 9 questions per game (KiP's fixed pair becomes a varying pick, see below).
+- **Linking**: link items from two lists that belong together (KiP: sports teams to cities, characters to catchphrases).
+  Each link made brings in new items to choose from. Timed; you score by how many you get right and how fast.
+  Our version (2026-12-05): a correctly linked pair **disappears and is shortly replaced** by new items. A **wrong
+  link locks you out for a very short moment**, so forcing links by trial and error doesn't pay.
+  **Cutoff** (2026-12-05): only a set number of linkages is available; the round ends when they run out (or time does).
+- **Sorting** (the name stays): two categories are shown (e.g. artists vs writers), one item at a time appears in the middle, and you
+  flick it left or right; the next item appears straight away. **Cutoff** (2026-12-05): only a set number of swipeables is available. It
+  runs until time is up or the items run out. **Easter egg** (2026-12-05): once in a while the title card says
+  **"Tinder simulator"** instead of Sorting. Scored
+  like Linking.
+- Both are played by dragging and swiping on the phone. The sources say nothing about what KiP showed on the TV, what
+  the characters did, or whether Power Plays applied in these rounds, so the stage is ours to design.
+- **Difference from KiP** (2026-12-05): there will be **more than two kinds** of these round separators, and **they
+  won't be the same every game**. Linking and Sorting are the first two in the pool. **Two per game, like KiP**
+  (after Q3 and after Q6). The two are **picked at random, never the same one twice in a game** (2026-12-05).
+- **Pure skill, big swings** (2026-12-05). Like Dr.Why's "perguntas doidas", special rounds are **not affected by
+  Power Plays**: no boxes and no debuffs, so only skill counts. And they're **worth enough points to turn the game
+  around** in the overall tally.
+- **Inspiration for the pool: Dr.Why**, the Portuguese live bar quiz (2026-12-05). Types João named so far:
+  - **Inverse round**: you have to pick the *incorrect* answer. **Only 2 options per question**, and it's a **fast
+    spree of questions** (2026-12-05). Rapid fire: **more questions, less time each**. **Answers are never revealed**:
+    the phone just flashes green or red after each tap, and that's all you learn.
+  - **Immortals**: an elimination round. You stay alive as long as you're not the last to answer correctly, i.e. as
+    long as you have more points than someone. The one at the bottom is knocked out. Sometimes (not always) a
+    knocked-out player can be brought back by being the fastest to answer correctly.
+    Runs **until one player is left**: the last one standing wins and **gets a bonus**. **Points keep tallying for
+    everyone, the knocked-out players included** (2026-12-05).
+  - **Memory** (2026-12-05), as in Dr.Why: **10 numbered pictures** are shown (simple doodles, celebrities, anything),
+    then questions about them, e.g. "who was in picture 4?" or "what profession did picture 7 show?".
+    The pictures are shown **one by one, about 1 second each** (2026-12-05).
+  - **Video memory** (2026-12-05): a video plays (a film clip, a random video, an animated doodle) and you have to
+    catch the details. Then come questions about it, e.g. "how many pieces of corn were in the background?" or "what
+    breed was the dog that showed up?".
+  - **Photo ordering** (2026-12-05): each photo is cut into **4 vertical slices** and only their order is shuffled. You
+    put the slices back so the photo looks right. **Only 4 options** (changed from 3, 2026-12-05): the slices are labelled with letters or shapes.
+    **Many pictures**, one after another, not just one.
+  - Dr.Why's site also lists "perguntas doidas" (crazy questions worth extra points): Golpe de vista (glance),
+    Memória Fotográfica (photographic memory), Labirinto (maze), Dr. Bingo; plus multi-answer questions and
+    "guess the right sequence" questions. The site doesn't say how the doidas play.
+- **TV layout** (2026-12-05): no elaborate sets, since there are many round types. The special-round screen **fills
+  the whole TV** over the special-round background; **the characters don't need to be visible** while the round plays.
 - Transition: everyone jumps into a ground portal. Gag: one random character floats *up* instead of falling in.
 
+## Pyramid finale
+**KiP's version** (from reviews): fastest-finger questions. Players start on the pyramid's steps staggered by their
+score going in (more points, higher start). Faster right answers climb more steps. The first to the top wins.
+
+**Our twist** (2026-12-05): a bit of **snakes and ladders**, with **springs, slides and collapsing stairs**.
+- They're **random** and **hidden**: a tile's trap or boost is only revealed when the first person steps on it.
+- Each one **activates a random number of times**.
+- **Power Plays apply, but they're step-dependent** (2026-12-05): you don't pick them. Each step carries its own
+  Power Play, assigned at random (João likes the randomness). **On the pyramid they're debuffs only.**
+- **Delivery, same mechanic as the question stage** (2026-12-05): landing on a step drops that step's box from the
+  sky onto the **arms of the player who landed** (the tosser). They toss it, and the target catches it and holds it
+  overhead. **The camera pans** to follow the box being applied.
+- **Every step has a box, and you get it every question** (2026-12-06): which debuff it is, is random, but every
+  question you get the box of the step you're standing on, whether you climbed or not. **The tosser picks the target on their phone**, like in the
+  question stage.
+- **Everyone must see what they got** (2026-12-06): after the tosses, either the camera pans quickly across every
+  player, or the box art (the meme language in box form) stays readable in a wide shot of the whole pyramid with
+  every player holding their boxes. Then **the host pops them all**, as in the question stage.
+- **TV-centric** (2026-12-05): everything happens on the TV. **Phones are for answering and for picking who your
+  box goes to.**
+- **Shape** (2026-12-05): like KiP's, a 3D stepped pyramid shaped like a sloping mountain, wider at the bottom than
+  at the top. **Players come up from different angles, each on their own track.**
+- **Tiles are shared by height** (2026-12-06): every track has the same hidden tile at the same step. Once anyone
+  reveals step 6 as a spring, everyone knows step 6 is a spring on their own track too. **A tile's random number of
+  uses is one count shared by all tracks** (2026-12-06), so a spring someone else used up is gone for you. A
+  revealed tile keeps its icon until used up, and never shows how many uses are left.
+- **Collapses are local**: stairs collapse only on that player's track, not for everyone. Later idea to
+  investigate: triggering ramps on other players' tracks.
+- **You must get it right** (2026-12-06): a wrong answer doesn't end your turn. The phone flashes red, you're
+  shrugged off for a short timeout, and then you can answer again. Rank comes from the order of correct answers, so
+  a wrong answer only costs time. **The timeout is 0.7 s, and the TV shows nothing** (2026-12-06): it's between
+  you and your phone. **4 options**, the standard format of the question rounds (2026-12-06).
+- **Climbing** (2026-12-05): each question, you climb by how you rank against the players still in it, **not 1-to-1**
+  with the number of players (with 6 players, 6 steps for the fastest would be too steep for the stage). The worst
+  don't climb at all, and the climb is **capped at 4 steps per question**.
+- **No going down**, except by a slide (the "snake").
+- **Characters are on screen** and you see everything happen: a spring pops out of the ground and hops the player up
+  to a higher step; collapsing stairs fold into a ramp and the player slips all the way down.
+- **Numbers (2026-12-06), all in custom finale settings so they're easy to tune later:** 15 steps; starts spread
+  over the bottom 6 by score; steps per rank with 6 players 4, 3, 2, 1, 1, 0 (fewer players drop rows from the
+  bottom); hidden tiles on about 1 step in 4, never on the starts or the top; spring +2 to +4; slide or collapse
+  down 2 to 5.
+- **Phone between questions**: your step number and, when you have a box, the target picker; otherwise "eyes on the TV".
+- **Ending** (2026-12-06): the winner is crowned at the top. **No final standings**: players only care about the
+  one winner.
+- Storyboard: https://claude.ai/artifact/1wKSuPTg8HGgKvUKJkhjg6
+
 ## Debuffs: box delivery
-Happens after the wheel stops, with the characters already standing at the answer options.
-1. A player picks a debuff, and a box with it appears in front of their character. **The box front shows meme
-   art that identifies the debuff**, so before the explosion you can read your own stack and see what's coming.
+Happens on the question stage's landing strip, right after everyone lands, **in a close-up on the players only**: the
+trays and the question aren't in view, which leaves the whole screen for the chaos. Once everything has been delivered
+and exploded, **the camera pans out** to reveal the trays, and the question starts (2026-12-05).
+- **Boxes are big (at least head-sized) and heavy.** The target holds them up and has to balance them; the face stays
+  visible below the stack.
+0. **Picking happens after the players jump into the portal** (2026-12-05). While they're in transit, a
+   **"pick your Power Plays" screen** shows up for a short time, like KiP's Power Play menu, and players choose on their
+   phones. It goes away when they land.
+1. **Boxes drop out of the portal, after the players** (2026-12-05): the boxes come down after everyone has landed.
+   **Each box lands in front of its owner** (2026-12-05). Gag: sometimes it lands on top of them. **The box front shows meme art that identifies the debuff**,
+   so before the explosion you can read your own stack and see what's coming.
 2. Each player throws their box onto the target's head. The target holds it overhead, later boxes
    stack on top, and the target crouches more with each box.
 3. A player who is already holding boxes can't throw. A floor button appears next to them, and stepping on
@@ -109,7 +262,8 @@ Letter Scatter are dropped.
 
 **How each kind is delivered**
 - **Debuffs** (Freeze, Gloop, Bomble, Nibblers, Double Trouble): thrown onto the target's head and stacked (see above).
-- **Buffs** (Points Doubler, 50/50, Bet): the box lands in front of the player, and **they hop over it** to take it.
+- **Buffs** (Points Doubler, 50/50, Bet): buff boxes are things the player **stands on top of** (2026-12-05), not
+  carried like debuffs.
 - **Bet**: who you bet on **stays hidden** until the right answer is revealed. During the points tally, the
   bettor pulls out a copy of that player's mask, and that player's points for the question get added to the
   bettor's total too.
@@ -130,6 +284,20 @@ games. *Decades* lets each Power Play be switched off in the settings.
   cough, pull a blaster, shoot. The victim is flung off-screen, their mask stays behind, and they run back
   and pick it up. The run-back can overlap the next question.
 - They play on the player's own character, in parallel. A two-character gag locks its target until it ends.
+- **Cliff push** (idea 2026-12-05): when the wheel opens into the portal, everyone walks towards it and has to jump the
+  gap on the way. One character hesitates at the edge of the gap and looks down, and the player holding the gag shoves them in.
+  Cartoon style, the victim hangs in mid-air for a beat, looks down, then drops all at once. Their mask stays behind,
+  hanging where their face was, and drifts slowly back to the platform. Everyone else jumps the gap and into the portal. Then
+  the ghost rises out of the ground, trudges over, sadly picks the mask back up, jumps the gap, and dives in last. They have their body
+  back by the time everyone lands on the question stage.
+  - Build notes: the mask detaches from the head bone into world space (it's already its own mesh). The ghost is the
+    same character with a pale, see-through material and a bob. Sad needs no new clips: a walk slowed to about 0.6x for the
+    trudge, `PickUp` for the mask, then a slump (e.g. `Sit_Floor_Down`, or `Interact` slowed down). The hesitate-and-look-down
+    needs no clip either: stop at the edge and tilt the head bone down in code. The shove is `Unarmed_Melee_Attack_Punch_A`.
+  - **Where:** the gap on the path from the players' platform to the wheel portal, which only opens for this gag (see Topic wheel).
+  - **Timing:** a deliberate exception to "no waiting": when the gag fires, the server holds the pick stage a few
+    extra seconds (fixed, capped, to be tuned) so the ghost makes it in. Gameplay is untouched: nobody's answer time
+    changes, and the next question starts with everyone solid.
 
 ## Other ideas
 - 8–16+ players, teams, and an audience mode where extra phones vote or heckle.
@@ -150,5 +318,42 @@ games. *Decades* lets each Power Play be switched off in the settings.
   ("Ana inverted! Rui inverted it back!") makes the chaos readable.
 - A short lock (~0.3 s) before the stop lets the last effect be seen on screen.
 
+## Host: Manny, the glitchy robot game master (2026-12-06)
+**Vibe** (João): lean into a **robot, glitchy, AI game-master** feel. Original, Caine-like in spirit only (not Caine):
+it flies, it's clearly special, and the doors, portals and trapdoors are its doing.
+
+**Model**: the KayKit mannequin "Manny", **used as is** (blue and orange, drawn smile, robot joints), regular size.
+- Source: KayKit Character Animations 1.1, free, CC0: `Mannequin Character/characters/Mannequin_Medium.glb` plus one
+  texture atlas (colour swatches, the smile, a "HELLO my name is Manny" name-tag). Not the big one (Rig_Large).
+- No animations of its own; its 21 bones all exist, by name, in our Knight, so the Knight's and the pack's Rig_Medium
+  animations both drive it. Head mesh `Mannequin_Medium_Head`, which the selfie-mask code already finds.
+- Its body is **separate meshes per limb** (head, body, arms, legs), which the limb-scatter gag below relies on.
+- Options storyboard (now superseded by Manny): https://claude.ai/artifact/Wai8svFMuvVGpUhU1QNzN1
+- Suggestion, to confirm: no player colour matches Manny's blue and orange.
+
+**Signature effects**: a **blue levitation glow** (haze plus a few particles from the feet), and **glitches**
+(rainbow pixel blocks, a jittery flicker).
+
+**Animation uses** (João, 2026-12-06):
+- **Levitating**: `Jump_Full_Long` has a moment that already looks like flying. Hold that pose, add the blue glow and
+  foot particles, and that's the levitation setup.
+- **Moving through the air**: the advanced-movement clips (dodges, strafes, crawling, sneaking, walking backwards)
+  start air movement in a given direction. All of them except the forward runs.
+- **Entrances**:
+  - `Spawn_Air` plus growing from small to full size, sometimes with rainbow pixel glitches.
+  - `Spawn_Ground`, with the same glitched pixels.
+  - `Skeletons_Awaken_Floor`: limbs spread far apart and slowed down, with blue light at the ends giving off the
+    levitating blue haze, then the host forms in the air.
+- **Exit gag**: `EXPERIMENTAL_Medium_Transform` slowed down, hold the host at the big size for a while, then pop him
+  out of existence with a glitch.
+- **Gags**: `T-Pose`, floating across the screen while rotating; air push-ups (`Push_Ups`) and sit-ups (`Sit_Ups`)
+  while levitating.
+- **Jobs**: `Throw` sometimes, when a player needs pushing into a trapdoor. `Use_Item` is the "press the button on
+  the radio" trigger.
+- Also useful: `Ranged_Magic_Summon`, `Ranged_Magic_Spellcasting`, `Ranged_Magic_Raise` (conjuring doors and
+  portals), `Waving`, `Cheering`.
+
+**Still open**: where Manny is between jobs. Suggestion: he floats above the group, so he's always on screen.
+
 ## Open questions
-- None right now.
+- Where does the host stand: one fixed spot per stage, or travelling with the group?
