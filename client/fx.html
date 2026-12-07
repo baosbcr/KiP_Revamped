@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KiP Revamped · FX lab</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; font: 15px/1.35 system-ui, sans-serif; color: #1f1d1a; }
+  body { display: grid; grid-template-columns: 1fr 300px; }
+  #stage { position: relative; min-width: 0; }
+  #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #labels { position: absolute; inset: 0; pointer-events: none; }
+  .nameplate { background: rgba(31, 29, 26, 0.78); color: #fff; padding: 2px 9px; border-radius: 14px; font-weight: 700;
+               font-size: 14px; border: 3px solid var(--player, #fff); white-space: nowrap; }
+  .nameplate.sel { outline: 3px solid #ffd23f; }
+  .pop { display: none; }
+  aside { background: #fbf8f2; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+  h1 { font-size: 19px; margin: 0; }
+  h2 { font-size: 13px; margin: 6px 0 0; text-transform: uppercase; letter-spacing: 0.06em; color: #6b665d; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  button { border: 1px solid #d8d1c3; background: #fff; border-radius: 8px; padding: 6px 10px; font: inherit; cursor: pointer; }
+  button.on { background: #1f1d1a; color: #fff; border-color: #1f1d1a; }
+  .cond { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: center; }
+  .cond small { color: #6b665d; display: block; font-size: 12px; }
+  .muted { color: #6b665d; font-size: 13px; margin: 0; }
+</style>
+</head>
+<body>
+<div id="stage"><div id="labels"></div></div>
+<aside>
+  <h1>FX lab</h1>
+  <p class="muted">Click a character (or its button) to pick it. Give it boxes, then pop them like the host does.</p>
+  <div class="row" id="who"></div>
+  <h2>Throw a box at them</h2>
+  <div class="row" id="boxes"></div>
+  <h2>Conditions now (direct, for tuning)</h2>
+  <div id="conds" style="display:grid; gap:8px"></div>
+  <h2>Animation</h2>
+  <div class="row" id="anims"></div>
+  <h2>Presets</h2>
+  <div class="row" id="presets"></div>
+</aside>
+<script type="module" src="/tv/fx-lab.ts"></script>
+</body>
+</html>

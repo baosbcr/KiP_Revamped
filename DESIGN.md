@@ -233,15 +233,34 @@ and exploded, **the camera pans out** to reveal the trays, and the question star
    it catapults their box to the target.
 4. At the end, the host explodes all boxes at once, and **each debuff applies its own visible outcome to the
    character** (2026-12-07). Not ink specifically: with many debuffs, ink colours alone get hard to tell apart.
+   - **Boxes and conditions never overlap** (2026-12-07): a character holds boxes *or* has conditions, never both.
+     The host's button sets off the change: white smoke swallows the box stack, then rolls down until the whole player
+     is covered. The boxes vanish inside it, and when the smoke fades the player is revealed already affected.
    - **Conditions combine**: they all have to work on the same character at once. A frozen player still vibrates
      (Big Shak), spins (Dizzy Wizzy) and glitches (Sike!), ice block and all.
    - **Freeze**: the character is encased in an ice block.
    - **Gloop**: gloopy green ink.
-   - **Bomble**: a tiny nuke hangs from a string over the player's head (needs a 3D model, to find). On the
+   - **Bomble**: a tiny dog plane circles over the player's head with a nuke strapped under it (models below). On the
      phone, answering works **1 to 1 like KiP's Bomble** (bombs bounce around the answer screen, tap them to blow
      them, get caught and you're timed out briefly), with the bombs drawn as tiny nukes filling the screen: short,
      stubby, almost round, with a tail stabilizer.
-   - **Nibblers**: a 3D model to find, something that makes sense for critters eating letters.
+   - **Nibblers** (model picked 2026-12-07): Quaternius' low-poly Rat (CC0, [poly.pizza](https://poly.pizza/m/iltq5bVNaV)).
+     Not its own run cycle: we animate it in code, Nibblers-style but funny in its lack of effort (a slow waddle, a
+     half-hearted nibble, stopping to just sit there).
+   - **Bomble's model** (2026-12-07): our own, built in code (`nuke()` in `client/tv/effects.ts`), so no licence or
+     credit needed. A fat, almost round olive body, a red nose, a hazard-yellow band with radiation signs, and four fins
+     in a square box stabilizer (slightly oversized fins, and the body a touch longer than round). Hangs nose-down
+     from the top of the tail. **Hitbox later = the body only, never the fins** (`hull` from `nuke()`).
+   - **Bomble's delivery** (2026-12-07): the plane spawns from the box. When the host pops it, a tiny plane (about the
+     nuke's size) bursts out of the smoke with the nuke strapped flat under its belly, lying along it, nose forward.
+     It climbs to just over the player's head and circles there in a tight loop, swooping up and down twice a lap with
+     its bank coming and going (so the TV sees its belly, top and sides), propeller spinning, wobbling under the weight,
+     for as long as Bomble lasts. **Each Bomble stack adds another dog plane**, all sharing the circle, spread evenly round
+     it. When Bomble ends they spiral off and away. The plane is "Dog in plane" by Nikki Morin, used as is
+     ([poly.pizza](https://poly.pizza/m/6Y6MQye_n1h), CC BY 3.0, **credit needed**), at `client/public/models/DogPlane.glb`.
+Deliberately **not** Jay Jay the Jet Plane (copyrighted kids' TV
+     character), just the same joke. The nuke is inspired by "Nuclear Bomb Stylized" by Sir Erdees on Sketchfab, but
+     nothing taken from it.
    The effects then apply on phones.
 - Throws are staggered **1 s apart** (to be tuned).
 - Box size has to keep the meme readable on the TV. The victim's phone also shows their incoming stack

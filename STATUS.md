@@ -24,6 +24,15 @@ the same players. The host reads the question aloud with the browser's voice (mu
 the browser with two simulated phones, including TV reloads mid-question. **Not yet tried on real phones or a real TV.**
 Timings are placeholders in `shared/protocol.ts`.
 
+**Character effects, first pass (2026-12-07):** `client/tv/effects.ts`, used by every `Avatar` (`setBoxes`,
+`setCondition`, `popBoxes`). Boxes drop onto the head and stack (crouch deeper per box, fists braced at the head's sides: the chibi
+arms can't reach over the head). Conditions combine on one character: Freeze (ice block that moves with them, pose
+stops, frost tint), Gloop (green ink pouring down from the head, deeper per stack), Dizzy Wizzy (float, spin, wobble, an
+extra axis per stack, stars), Big Shak (vibration, harder per stack), Sike! (cyan hologram that crashes and blinks out),
+Bomble (a dog plane circling overhead with our stubby cartoon nuke strapped under it). Boxes and conditions never overlap: `popBoxes` covers the stack and then the
+whole player in white smoke, swaps the boxes for their conditions inside it, and fades to reveal them (about 2 s). Try them at **`/fx.html`** (dev only). Not wired into the game yet, since
+boxes don't exist in the game yet. Open: nameplates sit over the boxes; Nibblers (Quaternius rat, to wire in) and Trade Offer have no look yet.
+
 ## Next
 1. Playtest the loop on real phones, then tune timings and the camera.
 2. Next milestone: the topic wheel (votes + wheel powers), so players pick categories.

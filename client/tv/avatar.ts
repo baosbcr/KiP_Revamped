@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { CharacterFx, patchFx, type Condition } from './effects.ts';
 
 const GEAR = /Shield|Sword|Helmet|Cape/;
 const TINTED = /_(Body|ArmLeft|ArmRight|LegLeft|LegRight)$/;
@@ -59,6 +60,9 @@ export const loadCharacter = (url = '/models/Knight.glb') => (template ??= new G
 
 export class Avatar {
   readonly root = new THREE.Group();
+  /** Between root and model: the conditions float, spin and shake this, never root (walking and facing). */
+  readonly body = new THREE.Group();
+  readonly fx: CharacterFx;
   readonly height: number;
   private mixer: THREE.AnimationMixer;
   private actions = new Map<string, THREE.AnimationAction>();
@@ -68,6 +72,7 @@ export class Avatar {
   private label = document.createElement('div');
   private mask = new THREE.Group();
   private maskFront = new THREE.MeshStandardMaterial({ alphaTest: 0.5, roughness: 0.85, side: THREE.FrontSide });
+  private maskBack = new THREE.MeshStandardMaterial({ color: 0xb38b5d, alphaTest: 0.5, roughness: 1, side: THREE.BackSide });
   private maskLoad = 0; // guards against an older photo finishing its load after a newer one
   private pop = document.createElement('div');
   private target?: THREE.Vector3;
@@ -77,23 +82,31 @@ export class Avatar {
 
   constructor(gltf: GLTF) {
     const model = clone(gltf.scene);
+    const own: THREE.MeshStandardMaterial[] = [];
     model.traverse(o => {
       if (GEAR.test(o.name)) o.visible = false;
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
       mesh.castShadow = true;
       mesh.frustumCulled = false; // skinned bounds don't follow the animation
-      if (TINTED.test(mesh.name)) {
-        const mat = (mesh.material as THREE.MeshStandardMaterial).clone();
-        mat.onBeforeCompile = recolor;
-        mesh.material = mat;
-        this.tinted.push(mat);
-      }
+      // Every part gets its own material, so one player's conditions never show on another.
+      const mat = (mesh.material as THREE.MeshStandardMaterial).clone();
+      mesh.material = mat;
+      own.push(mat);
+      if (TINTED.test(mesh.name)) this.tinted.push(mat);
     });
-    this.root.add(model);
+    this.root.add(this.body);
+    this.body.add(model);
     model.updateMatrixWorld(true);
     this.height = new THREE.Box3().setFromObject(model).max.y;
+    this.fx = new CharacterFx(model, this.body, this.root);
     this.buildMask(model);
+    for (const mat of [...own, this.maskFront, this.maskBack]) {
+      const tinted = this.tinted.includes(mat);
+      mat.onBeforeCompile = shader => { if (tinted) recolor(shader); patchFx(shader, this.fx.uniforms); };
+      mat.customProgramCacheKey = () => (tinted ? 'fx-tinted' : 'fx');
+      this.fx.track(mat);
+    }
 
     this.mixer = new THREE.AnimationMixer(model);
     for (const clip of gltf.animations) this.actions.set(clip.name, this.mixer.clipAction(clip));
@@ -177,8 +190,8 @@ export class Avatar {
     if (!head || !headMesh) return;
 
     maskAlpha ??= new THREE.CanvasTexture(faceCanvas());
-    const back = new THREE.MeshStandardMaterial({ color: 0xb38b5d, alphaMap: maskAlpha, alphaTest: 0.5, roughness: 1, side: THREE.BackSide });
-    for (const m of [this.maskFront, back]) {
+    this.maskBack.alphaMap = maskAlpha;
+    for (const m of [this.maskFront, this.maskBack]) {
       const mesh = new THREE.Mesh(MASK_GEOMETRY, m);
       mesh.castShadow = true;
       this.mask.add(mesh);
@@ -215,6 +228,13 @@ export class Avatar {
     img.src = dataUrl;
   }
 
+  /** The Power Play boxes they hold overhead, bottom first ("?" until opened). */
+  setBoxes(labels: string[]) { this.fx.setBoxes(labels); }
+  /** The host's button: the boxes burst and their contents rain down on them as conditions. */
+  popBoxes(contents: Condition[]) { this.fx.pop(contents); }
+  /** Puts a condition on them, or takes it off with 0. Conditions combine. */
+  setCondition(c: Condition, stacks = 1) { this.fx.set(c, stacks); }
+
   setColor(hex: string) {
     for (const m of this.tinted) m.color.set(hex);
     this.label.style.setProperty('--player', hex);
@@ -247,8 +267,9 @@ export class Avatar {
     const r = this.root.rotation;
     const diff = Math.atan2(Math.sin(this.facing - r.y), Math.cos(this.facing - r.y));
     r.y += diff * Math.min(1, dt * TURN_RATE);
-    this.mixer.update(dt);
+    this.mixer.update(dt * this.fx.timeScale);
+    this.fx.update(dt);
   }
 
-  dispose() { this.label.remove(); this.pop.parentElement?.remove(); this.mixer.stopAllAction(); this.maskFront.map?.dispose(); }
+  dispose() { this.label.remove(); this.pop.parentElement?.remove(); this.mixer.stopAllAction(); this.maskFront.map?.dispose(); this.fx.dispose(); }
 }
