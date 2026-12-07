@@ -91,8 +91,8 @@ thrown and exploded → question → reveal] × N
 - **Layout and flow, approved 2026-12-05** (from the stage-3 storyboard):
   - Players land on a **landing strip at the back** and walk onto their tray at time-up, towards the camera, so faces
     stay visible and nobody can copy.
-  - Boxes happen on the landing strip, in close-up, before the question; the camera then pans out. The ink stains stay
-    visible all through the question.
+  - Boxes happen on the landing strip, in close-up, before the question; the camera then pans out. The debuffs' visible
+    outcomes on the characters stay visible all through the question.
   - **Answers appear with the question**, not before: the trays stay blank during the boxes, so nobody reads ahead.
   - **Scores live in a bottom strip of face chips**, so the whole screen is the stage. A side panel is the fallback if
     8 chips crowd the bottom.
@@ -233,6 +233,15 @@ and exploded, **the camera pans out** to reveal the trays, and the question star
    it catapults their box to the target.
 4. At the end, the host explodes all boxes at once, and **each debuff applies its own visible outcome to the
    character** (2026-12-07). Not ink specifically: with many debuffs, ink colours alone get hard to tell apart.
+   - **Conditions combine**: they all have to work on the same character at once. A frozen player still vibrates
+     (Big Shak), spins (Dizzy Wizzy) and glitches (Sike!), ice block and all.
+   - **Freeze**: the character is encased in an ice block.
+   - **Gloop**: gloopy green ink.
+   - **Bomble**: a tiny nuke hangs from a string over the player's head (needs a 3D model, to find). On the
+     phone, answering works **1 to 1 like KiP's Bomble** (bombs bounce around the answer screen, tap them to blow
+     them, get caught and you're timed out briefly), with the bombs drawn as tiny nukes filling the screen: short,
+     stubby, almost round, with a tail stabilizer.
+   - **Nibblers**: a 3D model to find, something that makes sense for critters eating letters.
    The effects then apply on phones.
 - Throws are staggered **1 s apart** (to be tuned).
 - Box size has to keep the meme readable on the TV. The victim's phone also shows their incoming stack
@@ -279,12 +288,13 @@ reports the answer as usual. The server stays the referee for timing.
     enough for the focus effect to feel live. On (2): phones normally report orientation about 60 times a second,
     which should be plenty, but it gets checked on real phones along with the HTTPS question.
 - **Trade Offer** (named 2026-12-07; attacks confidence): each box gives a chance that **your points for the question go to
-  another player instead, and theirs to you**. Each box adds 90% / (players − 1), so with one box from every
-  other player it tops out at 90%, never 100%.
+  another player instead, and theirs to you**. **The chance per box shrinks** (2026-12-07): the first box is
+  around 40%, the second adds about 10%, the third a few more, and so on (to be tuned). It never reaches 100%.
   - **Meme**: the "Trade Offer" meme on the box front: "i receive: your points / you receive: my points".
     It won't be readable at box size, but the picture is recognisable.
   - **Never 100% sure** (João, 2026-12-07): the cap is deliberate. A player is never fully certain they're answering
-    for themselves.
+    for themselves. That's the game: you could answer wrong on purpose to sink someone and end up sinking yourself,
+    or ignore it and just try to score.
   - **Swap partner: a random player**, not the sender.
   - **Penalties move too**: answer wrong on behalf of someone far ahead, and they get hit hard (bounce-back).
   - **Two-way** (2026-12-07): when it fires, you and a random other player swap results for that question.
@@ -296,9 +306,17 @@ reports the answer as usual. The server stays the referee for timing.
   - **In the finale too**: it swaps step gains **after the normal climb has resolved**, shown with the pyramid's own
     springs (up) and slides (down). There's no Bet on the pyramid, and otherwise it stays free of buffs.
     The swap is worked out first, then the springs and slides play it.
+  - The pyramid needs **no halogen step numbers** (2026-12-07): steps are easy to read as they are.
   - **When it fires, the Trade Offer meme shows on both affected players' phones.** The character's visible
     outcome on the TV is left for the art pass.
-  - **Bet resolves after Trade Offer**: a Bet pays out on the bet-on player's points as they stand after any trade.
+  - **Walk to the right tray** (as in KiP, 2026-12-07): everyone with a Bet or a Trade Offer walks over to the right
+    tray if they aren't already on it, to resolve it there, even if the bet is on the wrong person or the trade
+    won't go off.
+  - **Order in the tally** (2026-12-07): Trade Offer, then Points Party, then Bet. A Bet pays out on the bet-on
+    player's points as they stand after any trade.
+  - **Bets can lose** (2026-12-07): bet on someone who loses points (bounce-back) and you lose that much too.
+  - **Points Party is its own little event** in the tally, with disco lights and music.
+  - **The score strip keeps a fixed order** after the count-up; no re-sorting by rank.
 - **Sike!** (named 2026-12-07; glitch theme): an extra answer only the victim sees, overlaid on top of a real one.
   Tapping it doesn't count as a guess: the box glitches out and reveals the real answer behind it.
   - **Lands anywhere**, including over the right answer, and **several can stack on the same square** (each tap
@@ -424,6 +442,23 @@ Circus* (Glitch Productions).
 
 ## Open questions
 - Score readouts in the tally (needed for Trade Offer and Bet): not KiP's balloons; João leans towards **early
-  digital readouts in halogen yellow**. Storyboard them later.
+  digital readouts in halogen yellow**. **Each question's result prints hovering over its character's head, in a 3D
+  vintage digital alarm-clock case** (light case, dark window behind the digits), then moves over and **stacks on
+  the score** before the count-up (2026-12-07). Storyboard (other suggestions to confirm):
+  https://claude.ai/artifact/5wa3FfrUMPk3qdeuYHwHaz
 - Our own debuffs: four candidates so far (see "João's debuffs"): Dizzy Wizzy, Trade Offer,
   Sike! and Big Shak; more to come; more to come.
+- KiP's debuffs and buffs (Freeze, Gloop, Bomble, Nibblers, Double Trouble, Points Doubler, 50/50, Bet, Points
+  Party): give each a new name and a meme (João, 2026-12-07).
+  - 50/50's meme: Morpheus offering the red pill and the blue pill (The Matrix).
+  - Freeze's meme: "freezing cold".
+  - Nibblers' meme: the rat with a gun next to a computer.
+  - Gloop's meme: a Nickelodeon green-slime moment (someone getting slimed); which one exactly is still open.
+  - Bomble's meme: the "akshually" Osama bin Laden meme. Pilot only: swap it before any public release.
+  - Points Party's meme: DiCaprio raising his glass (The Great Gatsby toast).
+  - Bet's meme: "Joe Bart gamble" (João's name for it; pin down the exact image).
+  - Points Doubler's meme: Obama awarding a medal to himself. **It doubles penalties too** (2026-12-07): with
+    bounce-back scoring, a wrong answer costs you double. A real gamble.
+- **Double Trouble has no box of its own** (2026-12-07): it tosses two boxes, any random combination of two
+  debuffs. Later, the stronger debuffs may get lower spawn rates, with **players further behind getting better
+  odds, as in Mario Kart**.
