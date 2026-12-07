@@ -231,8 +231,9 @@ and exploded, **the camera pans out** to reveal the trays, and the question star
    stack on top, and the target crouches more with each box.
 3. A player who is already holding boxes can't throw. A floor button appears next to them, and stepping on
    it catapults their box to the target.
-4. At the end, the host explodes all boxes at once. The contents rain down, and each debuff has its own ink
-   colour that stains the character (mask/body tint). The effects then apply on phones.
+4. At the end, the host explodes all boxes at once, and **each debuff applies its own visible outcome to the
+   character** (2026-12-07). Not ink specifically: with many debuffs, ink colours alone get hard to tell apart.
+   The effects then apply on phones.
 - Throws are staggered **1 s apart** (to be tuned).
 - Box size has to keep the meme readable on the TV. The victim's phone also shows their incoming stack
   at full size, **watermarked with each sender's face** (their mask selfie), for maximum troll.
@@ -259,6 +260,68 @@ still costs points. ✔ = documented in reviews or trophy guides.
 
 From *Decades* we keep only Points Doubler and 50/50. Zipper, Millennium Bug, Disco Inferno, Lockdown and
 Letter Scatter are dropped.
+
+### João's debuffs (candidates, 2026-12-07; names to come)
+All of these run on the victim's phone: the server says which debuffs apply, and the phone renders them and
+reports the answer as usual. The server stays the referee for timing.
+- **Dizzy Wizzy** (named 2026-12-07): when the answer window opens, the phone picks a random target orientation within x degrees of
+  how it's being held. The answers are out of focus and **sharpen as you get closer** to the target, so they may
+  become readable before you're exactly there.
+  - **Like a privacy screen protector, but at a random angle** (João, 2026-12-07).
+  - Target on **all three axes** (roll, tilt and yaw), up to about **30°** from the starting pose. People start
+    from a fairly neutral grip, so that leaves plenty of room before the phone flips to portrait, and a flip
+    is a funny consequence anyway.
+  - **Sharp eyes escape faster**: reading it early, before you're exactly lined up, is the intended skill.
+  - **Stacking**: each extra box widens the range of possible angles.
+  - **On the character**: wobbly, like someone who just spun round too many times, floating and slowly spinning,
+    one more roll axis per box. Meme: very dizzy SpongeBob.
+  - **Go/no-go**: drop it straight away if (1) the tilt sensor can't be reached, or (2) it can't be read fast
+    enough for the focus effect to feel live. On (2): phones normally report orientation about 60 times a second,
+    which should be plenty, but it gets checked on real phones along with the HTTPS question.
+- **Trade Offer** (named 2026-12-07; attacks confidence): each box gives a chance that **your points for the question go to
+  another player instead, and theirs to you**. Each box adds 90% / (players − 1), so with one box from every
+  other player it tops out at 90%, never 100%.
+  - **Meme**: the "Trade Offer" meme on the box front: "i receive: your points / you receive: my points".
+    It won't be readable at box size, but the picture is recognisable.
+  - **Never 100% sure** (João, 2026-12-07): the cap is deliberate. A player is never fully certain they're answering
+    for themselves.
+  - **Swap partner: a random player**, not the sender.
+  - **Penalties move too**: answer wrong on behalf of someone far ahead, and they get hit hard (bounce-back).
+  - **Two-way** (2026-12-07): when it fires, you and a random other player swap results for that question.
+  - **Revealed in the tally, like Bet**: the score change floats from one player's score readout to the other's;
+    when two cross, one flies over and the other dips under so they don't clash. Totals only update once it arrives,
+    so the starting scores give nothing away.
+  - **One roll per question**: each box only raises the chance that it fires.
+  - **Two Trade Offers firing in the same question** (rare): they resolve in a random order.
+  - **In the finale too**: it swaps step gains **after the normal climb has resolved**, shown with the pyramid's own
+    springs (up) and slides (down). There's no Bet on the pyramid, and otherwise it stays free of buffs.
+    The swap is worked out first, then the springs and slides play it.
+  - **When it fires, the Trade Offer meme shows on both affected players' phones.** The character's visible
+    outcome on the TV is left for the art pass.
+  - **Bet resolves after Trade Offer**: a Bet pays out on the bet-on player's points as they stand after any trade.
+- **Sike!** (named 2026-12-07; glitch theme): an extra answer only the victim sees, overlaid on top of a real one.
+  Tapping it doesn't count as a guess: the box glitches out and reveals the real answer behind it.
+  - **Lands anywhere**, including over the right answer, and **several can stack on the same square** (each tap
+    peels one off).
+  - **Sharp eyes**: knowing the answer with confidence, so you can tell that the right one isn't visible, or spot it.
+  - **Ghost questions**: nothing different. It just adds tension.
+  - **Phone only**: the TV doesn't show the fakes. The players tell the story themselves.
+  - **On the character**: the body crashes and fades like a glitching hologram, using the same effect as a fake
+    answer vanishing when tapped. Might be hard to build.
+  - **Meme**: the Splatoon "Woomy in the wall" glitch.
+- **Big Shak** (named 2026-12-07): you have to shake the phone hard enough before you can answer.
+  - **A meter you fill** by shaking. **More boxes, more shaking** to fill it.
+  - **Go/no-go**: dropped too if the motion sensor can't be reached.
+  - **On the character**: it vibrates.
+  - **Meme**: vibrating Elmo.
+  - **Easter egg**: a "Man's Not Hot" reference (2026-12-07). What it does is still to decide.
+  - **On the phone it's a temperature dial** (2026-12-07). Until it's full, the answer buttons can't be pressed.
+  - **The fill is mostly shaking time**, cut slightly for consistent, intense shaking. That way a phone with a more
+    responsive sensor doesn't break the gimmick. The amounts get tuned later, including for the finale.
+- Build note for the two sensor debuffs: the tilt and motion sensors are **only available on HTTPS pages**, and
+  iPhones also need a one-time "allow motion" tap. Today the phone page is plain HTTP over the LAN, so these need
+  HTTPS on the LAN first (to be tested on real phones).
+
 
 **How each kind is delivered**
 - **Debuffs** (Freeze, Gloop, Bomble, Nibblers, Double Trouble): thrown onto the target's head and stacked (see above).
@@ -318,18 +381,22 @@ games. *Decades* lets each Power Play be switched off in the settings.
   ("Ana inverted! Rui inverted it back!") makes the chaos readable.
 - A short lock (~0.3 s) before the stop lets the last effect be seen on screen.
 
-## Host: Manny, the glitchy robot game master (2026-12-06)
-**Vibe** (João): lean into a **robot, glitchy, AI game-master** feel. Original, Caine-like in spirit only (not Caine):
-it flies, it's clearly special, and the doors, portals and trapdoors are its doing.
+## Host: Caine, the glitchy robot game master (2026-12-06)
+**Name: Caine** (João, 2026-12-07). **Vibe** (João): lean into a **robot, glitchy, AI game-master** feel. It
+flies, it's clearly special, and the doors, portals and trapdoors are its doing. **Personality: a lovable idiot**
+(2026-12-07), always floating around. The model and look are our own (the KayKit mannequin), not the show's.
+Before any public release, revisit the name: with this role and vibe it's an obvious nod to *The Amazing Digital
+Circus* (Glitch Productions).
 
-**Model**: the KayKit mannequin "Manny", **used as is** (blue and orange, drawn smile, robot joints), regular size.
+**Model**: the KayKit mannequin (shipped as "Manny"), **used as is** (blue and orange, drawn smile, robot joints), regular size.
 - Source: KayKit Character Animations 1.1, free, CC0: `Mannequin Character/characters/Mannequin_Medium.glb` plus one
   texture atlas (colour swatches, the smile, a "HELLO my name is Manny" name-tag). Not the big one (Rig_Large).
 - No animations of its own; its 21 bones all exist, by name, in our Knight, so the Knight's and the pack's Rig_Medium
   animations both drive it. Head mesh `Mannequin_Medium_Head`, which the selfie-mask code already finds.
 - Its body is **separate meshes per limb** (head, body, arms, legs), which the limb-scatter gag below relies on.
 - Options storyboard (now superseded by Manny): https://claude.ai/artifact/Wai8svFMuvVGpUhU1QNzN1
-- Suggestion, to confirm: no player colour matches Manny's blue and orange.
+- Suggestion, to confirm: no player colour matches Caine's blue and orange. The texture's name tag says "Manny";
+  editing it to read "Caine" is a one-image change.
 
 **Signature effects**: a **blue levitation glow** (haze plus a few particles from the feet), and **glitches**
 (rainbow pixel blocks, a jittery flicker).
@@ -353,7 +420,10 @@ it flies, it's clearly special, and the doors, portals and trapdoors are its doi
 - Also useful: `Ranged_Magic_Summon`, `Ranged_Magic_Spellcasting`, `Ranged_Magic_Raise` (conjuring doors and
   portals), `Waving`, `Cheering`.
 
-**Still open**: where Manny is between jobs. Suggestion: he floats above the group, so he's always on screen.
+**Between jobs** (2026-12-07): Caine just floats around, being an idiot.
 
 ## Open questions
-- Where does the host stand: one fixed spot per stage, or travelling with the group?
+- Score readouts in the tally (needed for Trade Offer and Bet): not KiP's balloons; João leans towards **early
+  digital readouts in halogen yellow**. Storyboard them later.
+- Our own debuffs: four candidates so far (see "João's debuffs"): Dizzy Wizzy, Trade Offer,
+  Sike! and Big Shak; more to come; more to come.
