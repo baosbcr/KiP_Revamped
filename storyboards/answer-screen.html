@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KiP Revamped answer screen</title>
+<meta name="claude:search" content="A storyboard for a party quiz game's phone answer screen. It compares how other quiz games style their answer buttons, then shows three live phone mock-ups you can tap through every state, and a slime debuff you can rub off with your finger. Game UI design board, style guide for answer cards.">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: storyboard with a director's notes; João's rule first, my ideas marked as suggestions.
+   IDEA: the phone in your hand during a question: four cards on the room's colour, the words doing the shouting.
+   PICTURE: live landscape phone mock-ups (real buttons you tap through every state), and a Gloop phone you rub clean.
+   COLOUR and TYPE: the TV room's one colour as the phone's ground; cream cards, dark ink; Baloo 2 + Nunito like the other boards.
+   LAYOUT: rule, references, three directions with one state bar, the answer beats, Gloop, questions, sources. */
+:root{color-scheme:light dark;--bg:light-dark(#faf8f3,#141210);--ink:light-dark(#241f18,#f2eee6);--muted:light-dark(#6a6152,#b5ab9b);
+  --line:light-dark(#e6dfd1,#2d2922);--card:light-dark(#fff,#1d1a16);--accent:light-dark(#a86a00,#ffc23d);
+  --room:#bfe3c6;--room2:#a6d6af;--roomInk:#1f3a27}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Nunito,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1180px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px)}
+h1,h2,h3{font-family:"Baloo 2",Nunito,sans-serif;line-height:1.08;margin:0 0 8px;text-wrap:balance}
+h1{font-size:clamp(32px,4.4vw,48px)}h2{font-size:clamp(24px,2.8vw,32px);margin-top:52px}h3{font-size:19px;margin:0 0 4px}
+p{max-width:74ch;margin:0 0 10px}ul{margin:6px 0 0;padding-left:1.2em;max-width:78ch}li{margin-bottom:6px}
+a{color:var(--accent)}
+.rule{border:3px solid var(--accent);border-radius:16px;padding:16px 20px;background:var(--card);max-width:860px}
+.rule b{font-size:18px}
+.refs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px;margin-top:16px}
+.ref{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.ref svg{display:block;width:100%;height:auto;aspect-ratio:16/9}
+.ref div{padding:12px 14px 14px}.ref p{font-size:15px;color:var(--muted);margin:0 0 6px}.ref p b{color:var(--ink)}
+.src{font-size:14px;font-weight:800}
+.bar{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin:16px 0;position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0}
+.bar span{font-weight:800;font-size:14px}
+.seg{display:flex;flex-wrap:wrap;gap:4px}
+.seg button,.btn{font:700 15px Nunito,sans-serif;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.dirs{display:grid;gap:30px}
+.dir{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:22px;align-items:center}
+.dir.pick .phone{box-shadow:0 0 0 5px var(--accent),0 14px 30px rgba(30,20,0,.25)}
+.badge{display:inline-block;background:var(--accent);color:#241f18;font-weight:800;font-size:13px;padding:2px 10px;border-radius:10px;margin-bottom:6px}
+@media(max-width:760px){.dir{grid-template-columns:1fr}}
+/* ---- the phone ---- */
+.phone{position:relative;aspect-ratio:915/412;border:clamp(6px,1.2vw,11px) solid #15130f;border-radius:clamp(16px,3vw,28px);background:var(--room);
+  overflow:hidden;container-type:inline-size;box-shadow:0 14px 30px rgba(30,20,0,.25);transition:background .4s}
+.phone::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 15% 110%,var(--room2) 0 18%,transparent 19%),radial-gradient(circle at 92% -10%,var(--room2) 0 16%,transparent 17%);opacity:.8}
+.qline{position:absolute;left:3%;right:3%;top:2.5%;height:13%;display:flex;align-items:center;gap:2cqw;font:800 2.6cqw/1.15 Nunito,sans-serif;color:var(--roomInk)}
+.qline i{font-style:normal;font-family:"Baloo 2";font-size:3.4cqw;opacity:.75;min-width:5.5cqw}
+.grid{position:absolute;left:3%;right:3%;top:17%;bottom:5%;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:2.4cqw}
+.card{position:relative;border:0;padding:0 4cqw;font:800 4.4cqw/1.05 "Baloo 2",Nunito,sans-serif;cursor:pointer;display:grid;place-items:center;text-align:center;
+  --c:#d64541;transition:transform .18s,opacity .25s,filter .25s;animation:deal .5s backwards cubic-bezier(.2,1.4,.5,1)}
+.card .sh{position:absolute;left:2.2cqw;top:1.6cqw;font-size:3cqw;line-height:1}
+.card:nth-child(2){--c:#3b6fd6;animation-delay:.07s}.card:nth-child(3){--c:#e0a526;animation-delay:.14s}.card:nth-child(4){--c:#2f9e57;animation-delay:.21s}
+@keyframes deal{from{transform:translateY(30%) rotate(-6deg) scale(.6);opacity:0}}
+@keyframes breathe{50%{translate:0 -.5cqw}}
+@keyframes shake{20%,60%{translate:-1.2cqw 0}40%,80%{translate:1.2cqw 0}}
+.phone[data-s=question] .card{animation:deal .5s backwards cubic-bezier(.2,1.4,.5,1),breathe 3.2s ease-in-out .6s infinite}
+.phone[data-s=question] .card:nth-child(2){animation-delay:.07s,1.4s}.phone[data-s=question] .card:nth-child(3){animation-delay:.14s,2.1s}.phone[data-s=question] .card:nth-child(4){animation-delay:.21s,.9s}
+.card:active{transform:scale(.96)}
+.card.mine{transform:translateY(-.8cqw) scale(1.03)}
+.phone:not([data-s=question]) .card:not(.mine),.phone[data-s=picked] .card:not(.mine){opacity:.45;filter:saturate(.5)}
+.phone[data-s=right] .card.right,.phone[data-s=wrong] .card.right{opacity:1;filter:none}
+.phone[data-s=wrong] .card.mine{animation:shake .45s;opacity:.7}
+.card.right::after{content:"";position:absolute;inset:-1cqw;border-radius:inherit;box-shadow:0 0 0 .8cqw #ffd23f,0 0 4cqw 1cqw #ffd23f99;pointer-events:none}
+.phone:not([data-s=right]):not([data-s=wrong]) .card.right::after{display:none}
+.toast{position:absolute;left:50%;bottom:3%;translate:-50% 0;background:#15130fe0;color:#fff;font:800 2.4cqw Nunito,sans-serif;padding:1cqw 2.6cqw;border-radius:99px;white-space:nowrap;opacity:0;transition:opacity .25s;pointer-events:none}
+.phone[data-s=locked] .toast,.phone[data-s=right] .toast,.phone[data-s=wrong] .toast{opacity:1}
+/* A: card stock */
+.A .card{background:linear-gradient(#fffaf0,#f4e9d6);color:#2b2620;border-radius:2.2cqw;rotate:var(--r,0deg);
+  box-shadow:0 .7cqw 0 color-mix(in srgb,var(--c) 38%,#e8dcc6),0 1.6cqw 2.4cqw #2b26201f}
+.A .card .sh{color:color-mix(in srgb,var(--c) 75%,#fff)}
+.A .card.mine{box-shadow:0 0 0 .7cqw #2b2620,0 1cqw 0 color-mix(in srgb,var(--c) 38%,#e8dcc6),0 2cqw 3cqw #2b262033}
+/* B: toy blocks */
+.B .card{background:color-mix(in srgb,var(--c) 20%,#fffdf8);color:#1f1d1a;border-radius:3cqw;
+  box-shadow:inset 0 -1.2cqw 0 color-mix(in srgb,var(--c) 42%,#fffdf8),inset 0 .5cqw 0 #ffffffb0,0 .8cqw 1.6cqw #1f1d1a22}
+.B .card::before{content:"";position:absolute;left:8%;right:55%;top:9%;height:10%;border-radius:99px;background:#ffffff80}
+.B .card .sh{color:color-mix(in srgb,var(--c) 85%,#000)}
+.B .card:active{transform:translateY(1cqw);box-shadow:inset 0 -.2cqw 0 color-mix(in srgb,var(--c) 42%,#fffdf8),0 .3cqw .6cqw #1f1d1a22}
+.B .card.mine{box-shadow:inset 0 -1.2cqw 0 color-mix(in srgb,var(--c) 42%,#fffdf8),0 0 0 .7cqw #1f1d1a,0 1cqw 2cqw #1f1d1a33}
+/* C: TV trays */
+.C .card{background:radial-gradient(ellipse at 50% 40%,#fff 0 55%,#fff3e0);color:var(--roomInk);border-radius:1.4cqw;
+  box-shadow:0 0 0 .9cqw #d9a400,0 0 0 1.2cqw #f3d36b,0 1.4cqw 2cqw #00000026}
+.C .grid{gap:3.4cqw;left:4.5%;right:4.5%;top:19%;bottom:7%}
+.C .card .sh{width:3.8cqw;height:3.8cqw;border-radius:50%;background:var(--c);color:#fff;display:grid;place-items:center;font-size:2.2cqw}
+.C .card.mine{box-shadow:0 0 0 .9cqw #d9a400,0 0 0 1.2cqw #f3d36b,0 0 0 2cqw var(--roomInk),0 1.4cqw 2cqw #00000033}
+@media (prefers-reduced-motion:reduce){.card,.phone .card{animation:none!important}}
+.beats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:16px;margin-top:14px}
+.beat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.beat h3 small{font:700 13px Nunito;color:var(--muted);display:block}
+.gl{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:22px;align-items:start}
+@media(max-width:760px){.gl{grid-template-columns:1fr}}
+#gphone .card{animation:none!important}
+#goo{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;z-index:3}
+.note{font-size:14px;color:var(--muted)}
+ol.q{display:grid;gap:10px;padding-left:1.3em;max-width:80ch}
+</style>
+</head>
+<body>
+<main>
+  <h1>The answer screen: quiet colour, loud words</h1>
+  <p>What the phone shows while you answer: four cards, 2 × 2, landscape. First, how other quiz games do it. Then the three directions (you picked C), the beats of one question, and Gloop. <b>Your rules</b> are marked as yours. <b>Everything else is my suggestion.</b></p>
+  <div class="rule"><b>Your rule:</b> the contrast is the answer, not the colour. The words are the darkest, biggest thing on the card. The arena colour and shape stay soft, for telling the cards apart and for colour-blind players. And the cards need more life than flat coloured blocks.</div>
+
+  <h2>What other quiz games do</h2>
+  <p>My sketches of each screen. The real screenshots are linked under each one: this page can't load outside pictures.</p>
+  <div class="refs" id="refs"></div>
+
+  <h2>Three directions</h2>
+  <p>Same question, same room. Tap a card to pick it, or use the bar to step through a question. The room colour switches too: the cards have to work in every category's room.</p>
+  <div class="stick">
+  <div class="bar">
+    <span>Room</span><div class="seg" id="rooms"></div>
+    <span>Beat</span><div class="seg" id="states"></div>
+    <button class="btn" id="deal">Deal again</button>
+  </div>
+  <div class="dirs" id="dirs"></div>
+  </div>
+
+  <h2>One question, beat by beat</h2>
+  <div class="beats" id="beats"></div>
+
+  <h2>Gloop on the phone</h2>
+  <div class="gl">
+    <div class="phone C" data-s="question" id="gphone"><div class="qline"><i>14</i><span>Which planet has the most moons?</span></div><div class="grid" id="ggrid"></div><canvas id="goo" aria-label="Slime over the answers: rub it off"></canvas><div class="toast"></div></div>
+    <div>
+      <p><b>In KiP</b> (linked above): green slime splats cover the answer cards on your phone, and you rub them off with your finger to read them. It costs you time, and a half-wiped card can fool you.</p>
+      <p><b>Already built, on the TV:</b> green ink pours down from the player's head, deeper per stack.</p>
+      <p><b>On the phone (your rules):</b> flat goo covers every card, even at one stack. Rub it off to read. You don't have to wipe a card clean to answer: tap it once you can read enough. <b>Each stack is another coat</b>, a shade deeper.</p>
+      <p><b>My suggestions:</b> a touch that moves is a rub; a short touch that stays put picks the card under it, slime or not (try it). The squelch while you rub plays on the phone; the TV only gets a quiet drip (the debuff sound rule).</p>
+      <div class="bar" style="position:static"><span>Stacks</span><div class="seg" id="coats"></div><button class="btn" id="reslime">Slime again</button></div>
+      <p class="note">Rub with a finger or the mouse; tap to pick. With 2 or 3 stacks, a rub takes off one coat at a time.</p>
+    </div>
+  </div>
+
+  <h2>Your answers (2026-12-07)</h2>
+  <ol class="q">
+    <li><b>Direction: C, the TV trays.</b> Your favourite.</li>
+    <li><b>The phone cards don't have to match the TV.</b></li>
+    <li><b>Nothing about the result shows on the phone.</b> The reveal is the TV's alone.</li>
+    <li><b>Gloop fully covers every answer, even at one stack</b>, as flat goo like KiP's, not splats. You can answer without wiping a card fully clean.</li>
+    <li><b>More stacks mean more coats</b> to rub through.</li>
+  </ol>
+
+  <h2>Sources</h2>
+  <ul id="sources"></ul>
+  <p class="note">Sketches and mock-ups on this page are mine. Screenshots belong to their games and are linked, not copied.</p>
+</main>
+<script>
+{
+const ANS = ['Saturn', 'Jupiter', 'Uranus', 'Neptune'], RIGHT = 0, SH = ['▲', '◆', '●', '■'];
+const ROOMS = [
+  { name: 'Science', room: '#bfe3c6', room2: '#a6d6af', ink: '#1f3a27' },
+  { name: 'Pop culture', room: '#f3b8c6', room2: '#eba0b3', ink: '#4a1f2c' },
+  { name: 'History', room: '#bcd5e6', room2: '#a3c3da', ink: '#1d3442' },
+  { name: 'Food', room: '#f4d3a2', room2: '#ecc283', ink: '#4a3216' },
+];
+const STATES = [['question', 'Question'], ['picked', 'Picked'], ['locked', 'Locked in']];
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+
+// ---- references: my sketch of each screen, and the link to the real one ----
+const box = (x, y, w, h, fill, r = 6, extra = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" ${extra}/>`;
+const txt = (x, y, s, fill, size = 13) => `<text x="${x}" y="${y}" fill="${fill}" font-family="Baloo 2,Nunito" font-weight="800" font-size="${size}" text-anchor="middle">${s}</text>`;
+const grid4 = (fn) => [[20, 34], [164, 34], [20, 104], [164, 104]].map(([x, y], i) => fn(x, y, i)).join('');
+const REFS = [
+  { t: 'Knowledge is Power (2017)', svg: `${box(0, 0, 320, 180, '#3f8e95', 0)}${box(0, 0, 320, 24, '#2f6f78', 0)}${txt(160, 16, 'Finish the lyric…', '#fff', 10)}${grid4((x, y, i) => box(x - 4, y - 4, 144, 66, i === 1 ? '#d6b04a' : '#c9c2b2', 8) + box(x, y, 136, 58, '#f3ead8', 5) + (i === 1 ? txt(x + 68, y + 35, 'Welcome to…', '#6b5440', 14) : ''))}<g fill="#5fd35f" opacity=".92"><ellipse cx="80" cy="62" rx="78" ry="30"/><ellipse cx="70" cy="132" rx="80" ry="30"/><ellipse cx="240" cy="136" rx="78" ry="28"/></g><circle cx="160" cy="98" r="15" fill="#c8ccd0" stroke="#555" stroke-width="3"/>`,
+    p: '<b>Cream cards in glitter frames, dark brown words</b>, on a calm teal ground. The colour is quiet and the words are loud: exactly your rule. Debuffs live on the cards: slime splats (Gloop), ice blocks (Freeze).',
+    links: [['Gloop screen', 'https://elitegamer.ie/wp-content/uploads/2018/02/knowledge-is-power-phone-03.jpg'], ['Freeze screen', 'https://elitegamer.ie/wp-content/uploads/2018/02/knowledge-is-power-phone-02.jpg'], ['Power Play menu', 'https://elitegamer.ie/wp-content/uploads/2018/02/knowledge-is-power-phone-01.jpg']] },
+  { t: 'Knowledge is Power: Decades', svg: `${box(0, 0, 320, 180, '#f2c94c', 0)}${box(0, 0, 160, 180, '#f4a6c0', 0)}${box(24, 40, 120, 100, '#e86a9a', 10)}${[0, 1, 2, 3, 4].map(k => `<circle cx="${40 + k * 22}" cy="118" r="9" fill="#fbf1de"/>`).join('')}${box(176, 40, 120, 100, '#e98a2b', 10)}${[[205, 70], [262, 74], [212, 112], [266, 116]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="15" fill="#fbf1de" stroke="#5a8f3c" stroke-width="3"/>`).join('')}`,
+    p: '<b>Round cream tiles on a strong colour field.</b> More playful than the original (letter tiles, answer bubbles), still dark text on light tiles.',
+    links: [['Store picture', 'https://dl.memuplay.com/new_market/img/com.playstation.kipdecades.sc2.2024-12-17-03-03-53.jpg']] },
+  { t: 'Kahoot!', svg: `${box(0, 0, 320, 180, '#46178f', 0)}${[['#e21b3c', 'M60 70 L80 40 L100 70Z'], ['#1368ce', 'M240 38 L262 55 L240 72 L218 55Z'], ['#d89e00', ''], ['#26890c', '']].map(([c], i) => box(i % 2 ? 164 : 12, i < 2 ? 12 : 96, 144, 72, c, 6)).join('')}<path d="M70 66 L84 40 L98 66Z" fill="#fff"/><path d="M236 34 L252 48 L236 62 L220 48Z" fill="#fff"/><circle cx="84" cy="132" r="13" fill="#fff"/><rect x="223" y="119" width="26" height="26" fill="#fff"/>`,
+    p: '<b>The opposite of your rule.</b> Four loud colour blocks, often with no words on the phone at all: you match a colour and shape to the big screen. Very fast to tap, but the colour is the whole message.',
+    links: [['Kahoot accessibility post', 'https://kahoot.com/blog/2024/09/16/accessibility/'], ['Phone screen', 'https://3.bp.blogspot.com/-kWmPXDC5S2M/VGoUA6akiZI/AAAAAAAAAGk/lsyTdF-dnh4/s1600/phoneScreen-Kahoot3.png']] },
+  { t: 'Trivia Murder Party (Jackbox)', svg: `${box(0, 0, 320, 180, '#1d1b22', 0)}${txt(110, 50, 'Which body of water…', '#e9e2d0', 13)}${[0, 1, 2, 3].map(k => box(190, 38 + k * 30, 112, 24, '#2b2832', 4) + `<text x="200" y="${55 + k * 30}" fill="#e9e2d0" font-family="Nunito" font-weight="800" font-size="12">${k + 1}  ${['Red Sea', 'Bering Sea', 'Caspian', 'Black Sea'][k]}</text>`).join('')}<circle cx="60" cy="130" r="22" fill="none" stroke="#c9a24a" stroke-width="4"/>`,
+    p: '<b>Numbered words on a dark set</b>, and the phone just shows the words as plain buttons. Readable, but no life in the buttons themselves: the joke is in the writing.',
+    links: [['Screenshot (TheGamer)', 'https://www.thegamer.com/jackbox-trivia-best-mini-games-ranked/']] },
+  { t: 'Trivia Crack', svg: `${box(0, 0, 320, 180, '#f4f1ea', 0)}${box(0, 0, 320, 26, '#2fa84f', 0)}${txt(160, 18, 'SCIENCE', '#fff', 12)}${box(60, 34, 200, 40, '#fff', 8, 'stroke="#ddd"')}${txt(160, 58, 'Honeycrisp is a type of…', '#333', 11)}${[0, 1, 2, 3].map(k => box(70, 82 + k * 23, 180, 19, k === 1 ? '#2fa84f' : '#fff', 9, 'stroke="#ddd"') + txt(160, 96 + k * 23, ['Bees', 'Apples', 'Birds', 'Melons'][k], k === 1 ? '#fff' : '#333', 11)).join('')}`,
+    p: '<b>White pills with black words; colour only in the category band.</b> The colour tells you the topic, never the answer. Colour on an answer only means "right".',
+    links: [['Answer screens', 'https://education2research.com/trivia-crack-answers-list/']] },
+  { t: 'Duolingo (not a party game, but the best answer tiles around)', svg: `${box(0, 0, 320, 180, '#fff', 0)}${txt(160, 30, 'Select the correct image', '#3c3c3c', 13)}${[0, 1].map(k => box(56 + k * 112, 48, 96, 104, '#e5e5e5', 12) + box(56 + k * 112, 48, 96, 98, k ? '#ddf4ff' : '#fff', 12, `stroke="${k ? '#84d8ff' : '#e5e5e5'}" stroke-width="2"`) + `<circle cx="${104 + k * 112}" cy="90" r="22" fill="${k ? '#ffc800' : '#ce82ff'}"/>`).join('')}`,
+    p: '<b>White tiles with a thicker bottom edge, so they look pressable.</b> Pressing sinks the tile into its edge. Colour shows up only on the picked tile. The life comes from depth and motion, not colour.',
+    links: [['Multiple choice (Mobbin)', 'https://mobbin.com/explore/screens/ee64e119-b968-42fe-9523-6e5148a45bc5']] },
+];
+document.getElementById('refs').innerHTML = REFS.map(r => `<article class="ref"><svg viewBox="0 0 320 180" role="img" aria-label="Sketch of ${esc(r.t)}">${r.svg}</svg>
+  <div><h3>${esc(r.t)}</h3><p>${r.p}</p><p class="src">${r.links.map(([n, u]) => `<a href="${u}">${esc(n)}</a>`).join(' · ')}</p></div></article>`).join('');
+document.getElementById('sources').innerHTML = REFS.flatMap(r => r.links.map(([n, u]) => `<li>${esc(r.t)}: <a href="${u}">${esc(n)}</a></li>`)).join('');
+
+// ---- the three directions ----
+const DIRS = [
+  { k: 'A', t: 'A · Card stock', p: 'Thick cream cards, each tilted a hair differently, dealt onto the room colour. The arena colour is only a soft edge under the card and a pale shape in the corner. The words are near-black.',
+    life: ['Cards deal in like a hand of cards, then breathe gently out of step', 'Tap: a small squish, then the picked card lifts with an ink outline', 'Matches KiP\'s cream cards without copying the glitter frames'] },
+  { k: 'B', t: 'B · Toy blocks', p: 'Chunky plastic tiles, like the KayKit characters: the arena colour at about a fifth of its strength, a darker bottom lip and a shine streak. Dark words.',
+    life: ['Pressing sinks the tile into its lip, like a real button', 'Closest to our toy look on the TV', 'The tint is a little louder than A, so the words compete more'] },
+  { k: 'C', pick: true, t: 'C · The TV trays', p: 'The phone copies the TV\'s answer trays: white glowing panels in gold frames, with the arena shape as a small coin. Words in the room\'s dark colour.',
+    life: ['Strongest link between the phone and the TV', 'Gold frames on a small screen eat space and get busy', 'Least warm to hold'] },
+];
+const phoneHtml = (k, i) => `<div class="phone ${k}" data-s="question" data-i="${i}"><div class="qline"><i>14</i><span>Which planet has the most moons?</span></div>
+  <div class="grid">${ANS.map((a, j) => `<button class="card${j === RIGHT ? ' right' : ''}" style="--r:${[-.8, .6, .5, -.6][j]}deg" data-j="${j}"><span class="sh" aria-hidden="true">${SH[j]}</span>${a}</button>`).join('')}</div>
+  <div class="toast"></div></div>`;
+document.getElementById('dirs').innerHTML = DIRS.map((d, i) => `<section class="dir${d.pick ? ' pick' : ''}">${phoneHtml(d.k, i)}
+  <div>${d.pick ? '<span class="badge">Your pick</span>' : ''}<h3>${d.t}</h3><p>${d.p}</p><ul>${d.life.map(l => `<li>${l}</li>`).join('')}</ul></div></section>`).join('');
+
+let state = 'question', mine = 1;
+const phones = () => document.querySelectorAll('#dirs .phone');
+function show() {
+  for (const ph of phones()) {
+    ph.dataset.s = state;
+    ph.querySelectorAll('.card').forEach((c, j) => c.classList.toggle('mine', state !== 'question' && j === mine));
+    ph.querySelector('.toast').textContent = state === 'locked' ? 'Locked in. Eyes on the TV!' : state === 'right' ? 'Right! +760' : state === 'wrong' ? 'Not this time' : '';
+  }
+  document.querySelectorAll('#states button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === state));
+}
+function setState(s) {
+  state = s;
+  mine = s === 'right' ? RIGHT : s === 'wrong' ? 1 : mine;
+  show();
+}
+document.getElementById('states').innerHTML = STATES.map(([s, n]) => `<button data-s="${s}">${n}</button>`).join('');
+document.getElementById('states').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setState(b.dataset.s); });
+document.getElementById('dirs').addEventListener('click', e => {
+  const c = e.target.closest('.card'); if (!c) return;
+  if (state === 'question' || state === 'picked') { mine = +c.dataset.j; setState('picked'); }
+});
+function setRoom(r) {
+  const R = ROOMS[r], s = document.documentElement.style;
+  s.setProperty('--room', R.room); s.setProperty('--room2', R.room2); s.setProperty('--roomInk', R.ink);
+  document.querySelectorAll('#rooms button').forEach((b, i) => b.setAttribute('aria-pressed', i === r));
+}
+document.getElementById('rooms').innerHTML = ROOMS.map((R, i) => `<button data-r="${i}">${R.name}</button>`).join('');
+document.getElementById('rooms').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setRoom(+b.dataset.r); });
+function deal() {
+  for (const ph of phones()) { const g = ph.querySelector('.grid'); g.replaceWith(g.cloneNode(true)); }
+  setState('question');
+}
+document.getElementById('deal').onclick = deal;
+setRoom(0); show();
+
+// ---- beats ----
+const BEATS = [
+  ['1. Blank', 'While the boxes land', 'Card backs only, no words, so nobody reads ahead (the TV trays are blank too). The debuff overlays (Bomble\'s dogs bark here) belong to this beat.'],
+  ['2. Deal', 'The question shows', 'The four cards flip or deal in, a few hundredths of a second apart. Gloop splats and Bomble bombs land with them.'],
+  ['3. Thinking', 'Until you tap', 'The cards breathe gently, out of step. The time left is a number in the top corner, small; the TV keeps the big timer.'],
+  ['4. Picked', 'Your tap', 'A small squish, then your card lifts with an ink outline and the others fade back. One tap is final (the server takes the first one).'],
+  ['5. Locked in', 'Waiting for the rest', '"Locked in. Eyes on the TV!" Nothing else to do on the phone.'],
+  ['6. Reveal', 'On the TV only (your call)', 'The phone shows nothing about right or wrong. It stays on "Locked in" (or "Time\'s up") until the next question.'],
+];
+document.getElementById('beats').innerHTML = BEATS.map(([t, s, p]) => `<div class="beat"><h3>${t}<small>${s}</small></h3><p>${p}</p></div>`).join('');
+
+// ---- Gloop: flat slime over every card, rubbed off by finger ----
+const gp = document.getElementById('gphone'), gg = document.getElementById('ggrid'), cv = document.getElementById('goo'), cx = cv.getContext('2d');
+gg.innerHTML = ANS.map((a, j) => `<div class="card"><span class="sh">${SH[j]}</span>${a}</div>`).join('');
+const COAT = [['#6ddc72', '#57cc61'], ['#4fc45a', '#3fb14b'], ['#38a845', '#2d933a']]; // each coat a shade deeper
+let coats = 1, layers = [], down = null;
+/** A ragged, smooth edge round a rectangle: a wobble made of a few sines, so it's goo, not a splat. */
+function blob(g, x, y, w, h) {
+  const m = h * 0.16, X = x - m, Y = y - m, Wd = w + 2 * m, Ht = h + 2 * m, per = 2 * (Wd + Ht), n = 90;
+  const ph = [Math.random() * 7, Math.random() * 7, Math.random() * 7], amp = h * 0.07;
+  g.beginPath();
+  for (let i = 0; i <= n; i++) {
+    let d = i / n * per, px, py, nx, ny;
+    if (d < Wd) { px = X + d; py = Y; nx = 0; ny = -1; }
+    else if ((d -= Wd) < Ht) { px = X + Wd; py = Y + d; nx = 1; ny = 0; }
+    else if ((d -= Ht) < Wd) { px = X + Wd - d; py = Y + Ht; nx = 0; ny = 1; }
+    else { d -= Wd; px = X; py = Y + Ht - d; nx = -1; ny = 0; }
+    const t = i / n * Math.PI * 2, o = amp * (Math.sin(t * 5 + ph[0]) + 0.6 * Math.sin(t * 11 + ph[1]) + 0.35 * Math.sin(t * 23 + ph[2]));
+    g.lineTo(px + nx * o, py + ny * o);
+  }
+  g.closePath();
+  g.fill();
+  // A drip or two hanging off the bottom edge.
+  for (let k = 0; k < 2; k++) if (Math.random() < 0.7) {
+    const dx = X + Wd * (0.15 + Math.random() * 0.7), dl = h * (0.12 + Math.random() * 0.2), dw = h * 0.1;
+    g.beginPath(); g.roundRect(dx - dw / 2, Y + Ht - dw, dw, dl + dw, dw / 2); g.fill();
+  }
+}
+function slime() {
+  const r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+  cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+  // Each coat is its own layer: a rub wipes the top one first, then the next shows through.
+  layers = Array.from({ length: coats }, (_, k) => {
+    const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height;
+    const g = c.getContext('2d'), [hi, lo] = COAT[k];
+    gg.querySelectorAll('.card').forEach(card => {
+      const b = card.getBoundingClientRect(), x = (b.left - r.left) * dpr, y = (b.top - r.top) * dpr, w = b.width * dpr, h = b.height * dpr;
+      const grd = g.createLinearGradient(0, y, 0, y + h); grd.addColorStop(0, hi); grd.addColorStop(1, lo);
+      g.fillStyle = grd;
+      blob(g, x, y, w, h);
+      g.fillStyle = '#ffffff40'; // one soft wet shine
+      g.beginPath(); g.ellipse(x + w * 0.3, y + h * 0.22, w * 0.18, h * 0.07, -0.08, 0, 7); g.fill();
+    });
+    return c;
+  });
+  paint();
+}
+function paint() { cx.clearRect(0, 0, cv.width, cv.height); for (const l of layers) cx.drawImage(l, 0, 0); }
+function rub(e) {
+  const r = cv.getBoundingClientRect(), s = cv.width / r.width, x = (e.clientX - r.left) * s, y = (e.clientY - r.top) * s;
+  const top = layers.findLast(l => l.getContext('2d').getImageData(x | 0, y | 0, 1, 1).data[3] > 20);
+  if (!top) return;
+  const g = top.getContext('2d'); g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000';
+  g.beginPath(); g.arc(x, y, r.height * s * 0.075, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over';
+  paint();
+}
+// A touch that moves is a rub; a short touch that stays put picks the card under it, slime or not.
+cv.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, moved: false }; try { cv.setPointerCapture(e.pointerId); } catch {} });
+cv.addEventListener('pointermove', e => {
+  if (!down) return;
+  if (!down.moved && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) down.moved = true;
+  if (down.moved) rub(e);
+});
+cv.addEventListener('pointerup', e => {
+  if (down && !down.moved) {
+    const card = document.elementsFromPoint(e.clientX, e.clientY).find(el => el.classList?.contains('card') && gg.contains(el));
+    if (card) { gg.querySelectorAll('.card').forEach(c => c.classList.toggle('mine', c === card)); gp.dataset.s = 'locked'; gp.querySelector('.toast').textContent = 'Locked in. Eyes on the TV!'; }
+  }
+  down = null;
+});
+const reset = () => { gp.dataset.s = 'question'; gg.querySelectorAll('.card').forEach(c => c.classList.remove('mine')); slime(); };
+document.getElementById('coats').innerHTML = [1, 2, 3].map(n => `<button data-n="${n}">${n}</button>`).join('');
+const setCoats = n => { coats = n; document.querySelectorAll('#coats button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.n === n)); reset(); };
+document.getElementById('coats').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setCoats(+b.dataset.n); });
+document.getElementById('reslime').onclick = reset;
+const ro = new ResizeObserver(() => slime()); ro.observe(gp);
+setCoats(1);
+}
+</script>
+</body>
+</html>

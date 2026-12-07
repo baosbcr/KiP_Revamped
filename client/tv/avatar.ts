@@ -234,6 +234,8 @@ export class Avatar {
   popBoxes(contents: Condition[]) { this.fx.pop(contents); }
   /** Puts a condition on them, or takes it off with 0. Conditions combine. */
   setCondition(c: Condition, stacks = 1) { this.fx.set(c, stacks); }
+  /** The move to the question: Bomble's planes let go of their nukes (they land on the phone). */
+  dropBombs() { return this.fx.dropBombs(); }
 
   setColor(hex: string) {
     for (const m of this.tinted) m.color.set(hex);

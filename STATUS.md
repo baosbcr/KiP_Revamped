@@ -29,7 +29,17 @@ Timings are placeholders in `shared/protocol.ts`.
 arms can't reach over the head). Conditions combine on one character: Freeze (ice block that moves with them, pose
 stops, frost tint), Gloop (green ink pouring down from the head, deeper per stack), Dizzy Wizzy (float, spin, wobble, an
 extra axis per stack, stars), Big Shak (vibration, harder per stack), Sike! (cyan hologram that crashes and blinks out),
-Bomble (a dog plane circling overhead with our stubby cartoon nuke strapped under it). Boxes and conditions never overlap: `popBoxes` covers the stack and then the
+Bomble (a dog plane per stack circling overhead with our stubby cartoon nuke strapped under it, each its own colour,
+propellers on the TV; it drops its nuke at the move to the question, `dropBombs`, already called from the question
+step). The phone's Bomble sounds (barks, hum, drop whistle) are ready in `client/bomble-sounds.ts` (`phoneBomble`,
+`phoneBombsDrop`) and drive the phone's Bomble screen (`client/phone/bomble.ts`: the bombs flying over the answers, touch one and it
+blows up), tried at **`/phone-lab.html`** (dev only, landscape; open it on a phone on the same Wi-Fi). The phone page and the lab ask to go full
+screen (and lock sideways) when they open. HTTPS runs alongside on port 3443 (self-signed); the lab's "Test
+tilt" reads the tilt sensor there. The lab's answers are now the TV-tray cards (direction C), and it
+has **Gloop** too (`client/phone/gloop.ts`: flat goo over every card, one coat per stack, rub to read, tap to answer
+through it, a squelch while rubbing), so Bomble and Gloop can be tried together. On a PC the lab shows in a
+915 × 412 phone frame. Not in the real phone
+flow yet. The FX lab can also play one player's phone sounds. Boxes and conditions never overlap: `popBoxes` covers the stack and then the
 whole player in white smoke, swaps the boxes for their conditions inside it, and fades to reveal them (about 2 s). Try them at **`/fx.html`** (dev only). Not wired into the game yet, since
 boxes don't exist in the game yet. Open: nameplates sit over the boxes; Nibblers (Quaternius rat, to wire in) and Trade Offer have no look yet.
 

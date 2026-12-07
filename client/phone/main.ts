@@ -1,5 +1,7 @@
 import { socket, session, local } from '../net.ts';
 import { cropFace } from './crop.ts';
+import { askFullscreen } from './fullscreen.ts';
+import { phoneSettings } from './settings.ts';
 import { ANSWER_MS, ARENAS, PLAYER_COLORS, type GameView, type RoomState } from '../../shared/protocol.ts';
 
 interface Seat { code: string; token: string; name: string }
@@ -13,6 +15,8 @@ let me: { id: string; seat: Seat } | undefined;
 codeIn.value = new URLSearchParams(location.search).get('r') ?? session.get<Seat>('kip.seat')?.code ?? '';
 nameIn.value = local.get<string>('kip.name') ?? '';
 (codeIn.value ? nameIn : codeIn).focus();
+askFullscreen();
+phoneSettings();
 
 function show(id: 'join' | 'lobby' | 'playing' | 'over') {
   for (const s of ['join', 'lobby', 'playing', 'over']) $(s).hidden = s !== id;

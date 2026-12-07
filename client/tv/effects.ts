@@ -8,7 +8,8 @@
 //  - a shader patch on every character material takes Gloop's ink, Freeze's frost tint and Sike!'s hologram;
 //  - bone tweaks after the animation mixer take the box pose: crouch, and both hands on the bottom box (IK).
 import * as THREE from 'three';
-import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { engine, type Engine } from '../bomble-sounds.ts';
+import { buildBomber, DOG_NOSE, type DogPlane } from '../bomber.ts';
 
 export type Condition = 'freeze' | 'gloop' | 'dizzy' | 'shak' | 'sike' | 'bomble';
 export const CONDITIONS: Condition[] = ['freeze', 'gloop', 'dizzy', 'shak', 'sike', 'bomble'];
@@ -172,117 +173,16 @@ function star(size: number) {
   return new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xffb000, emissiveIntensity: 0.6 }));
 }
 
-/**
- * The yellow band round Bomble's nuke: four radiation trefoils on hazard yellow. The canvas has the band's own
- * proportions (round the body ÷ band height ≈ 16), so the signs stay round.
- */
-function hazardBand() {
-  const c = document.createElement('canvas');
-  c.width = 1024; c.height = 64;
-  const g = c.getContext('2d')!;
-  g.fillStyle = '#f2c21b'; g.fillRect(0, 0, 1024, 64);
-  g.fillStyle = '#1d1d1b';
-  for (let k = 0; k < 4; k++) {
-    const x = 128 + k * 256, y = 32;
-    g.beginPath(); g.arc(x, y, 5, 0, Math.PI * 2); g.fill();
-    for (let b = 0; b < 3; b++) {
-      const a = -Math.PI / 2 + (b * Math.PI * 2) / 3;
-      g.beginPath();
-      g.arc(x, y, 26, a - 0.5, a + 0.5);
-      g.arc(x, y, 9, a + 0.5, a - 0.5, true);
-      g.closePath(); g.fill();
-    }
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-/**
- * Bomble's tiny stubby nuke, our own model: a fat, almost round body with a red nose, a hazard band, and four fins
- * held in a square box stabilizer. Built nose-down along +y, so the string ties onto the top of the box tail.
- * `size` is the body's widest diameter. Returns the group, its full height, and `hull`: the body alone (nose to tail,
- * no fins), which is what any hitbox should use later. The fins are for looks.
- */
-function nuke(size: number) {
-  const k = size / 1.04; // the profile below is 1.04 wide at its fattest
-  const L = 1.12; // stretches the profile lengthwise: a touch longer than round
-  const flat = (color: number, extra: THREE.MeshStandardMaterialParameters = {}) =>
-    new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.15, flatShading: true, ...extra });
-  const steel = flat(0x5d6b3c), dark = flat(0x3a3f3a, { side: THREE.DoubleSide });
-  const lathe = (pts: [number, number][], mat: THREE.Material) =>
-    new THREE.Mesh(new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r * k, y * L * k)), 14), mat);
-
-  const g = new THREE.Group();
-  g.add(lathe([[0, 0], [0.22, 0.03], [0.38, 0.1], [0.47, 0.2]], flat(0xd9412b))); // red nose
-  const hull = lathe([[0.47, 0.2], [0.5, 0.26], [0.52, 0.38], [0.52, 0.5], [0.48, 0.62], [0.4, 0.73], [0.28, 0.82],
-    [0.17, 0.88], [0.15, 0.9]], steel); // the fat body, tapering to the tail
-  g.add(hull);
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.53 * k, 0.53 * k, 0.21 * k, 14, 1, true),
-    flat(0xffffff, { map: hazardBand(), flatShading: false }));
-  band.position.y = 0.44 * L * k;
-  g.add(band);
-  const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.11 * k, 0.15 * k, 0.24 * k, 10), dark);
-  tail.position.y = (0.9 * L + 0.1) * k;
-  g.add(tail);
-  // Four fins from the tail out to a square box: Fat Man's tail, cartoon-sized (a little oversized on purpose).
-  const box = 0.74 * k, boxH = 0.32 * k, boxY = (0.9 * L + 0.14) * k;
-  for (let i = 0; i < 4; i++) {
-    const a = (i * Math.PI) / 2;
-    // Fins run out through the box's corners and poke past them, so they read in silhouette from any side.
-    const d = a + Math.PI / 4, reach = box * 0.72 + 0.12 * k;
-    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.035 * k, boxH * 0.95, reach), dark);
-    fin.position.set(Math.sin(d) * reach / 2, boxY, Math.cos(d) * reach / 2);
-    fin.rotation.y = d;
-    const plate = new THREE.Mesh(new THREE.BoxGeometry(box, boxH, 0.03 * k), dark);
-    plate.position.set(Math.sin(a) * box / 2, boxY, Math.cos(a) * box / 2);
-    plate.rotation.y = a;
-    g.add(fin, plate);
-  }
-  g.traverse(o => { (o as THREE.Mesh).castShadow = true; });
-  return { group: g, height: boxY + boxH / 2, hull };
-}
-
-/**
- * Bomble's delivery plane: "Dog in plane" by Nikki Morin (Poly Pizza, CC BY 3.0), used as is. Loaded once and
- * shared; each avatar gets a clone, scaled so its length is `size`, nose along +x, centred on its belly.
- */
-let dogPlaneGltf: Promise<GLTF> | undefined;
-// The model sits turned in its file: its nose points along this axis (measured from the propeller's disc), and the
-// propeller (the grey material) spins round it, through this point.
-const DOG_NOSE = new THREE.Vector3(0.835, -0.056, -0.547).normalize();
-const DOG_PROP_AT = new THREE.Vector3(0.235, -0.339, 0.059);
-function dogPlane(size: number) {
-  const g = new THREE.Group();
-  const made: { group: THREE.Group; prop?: THREE.Mesh } = { group: g };
-  (dogPlaneGltf ??= new GLTFLoader().loadAsync('/models/DogPlane.glb')).then(gltf => {
-    const m = gltf.scene.clone(true);
-    m.quaternion.setFromUnitVectors(DOG_NOSE, new THREE.Vector3(1, 0, 0)); // nose along +x
-    m.traverse(o => {
-      const mesh = o as THREE.Mesh;
-      if (!mesh.isMesh) return;
-      mesh.castShadow = true;
-      if ((mesh.material as THREE.Material).name === 'mat15') { // the propeller: its own pivot, so it can spin
-        mesh.geometry = mesh.geometry.clone().translate(-DOG_PROP_AT.x, -DOG_PROP_AT.y, -DOG_PROP_AT.z);
-        mesh.position.add(DOG_PROP_AT);
-        made.prop = mesh;
-      }
-    });
-    const fit = new THREE.Group();
-    fit.add(m);
-    fit.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(fit), dims = box.getSize(new THREE.Vector3());
-    const s = size / dims.x;
-    fit.scale.setScalar(s);
-    const c = box.getCenter(new THREE.Vector3());
-    fit.position.set(-c.x * s, -box.min.y * s, -c.z * s); // lowest point (the propeller tip) at y=0
-    g.add(fit);
-  });
-  return made;
-}
+/** How long a dog plane climbs before it lets go of its nuke, at the move to the question. */
+export const DROP_CLIMB = 0.6;
 
 /** One Bomble dog plane: off, circling, or leaving (`gone` 0..1). `age` counts from when it burst out of the box. */
-type Bomber = { plane: ReturnType<typeof dogPlane>; bomb: THREE.Group; state: 'off' | 'on' | 'leaving'; age: number; gone: number; phase: number };
+type Bomber = {
+  plane: DogPlane; bomb: THREE.Group; state: 'off' | 'on' | 'leaving'; age: number; gone: number; phase: number;
+  engine?: Engine; // its propeller: the TV's only Bomble sound (barks and the drop whistle are on the phone)
+  home: THREE.Vector3; fall?: { vy: number; from: number }; // the nuke's place on the belly; set while it's dropping
+  climb?: number; // seconds into the drop: it climbs, lets go at the top, and settles back down
+};
 
 const visible = (o: THREE.Object3D | null): boolean => !o || (o.visible && visible(o.parent));
 
@@ -652,17 +552,21 @@ export class CharacterFx {
    */
   private updateBomb(dt: number, t: number, top: number) {
     const h = this.h, n = this.stacks.get('bomble') ?? 0;
-    while (this.bombers.length < n) this.bombers.push(this.makeBomber());
+    while (this.bombers.length < n) this.bombers.push(this.makeBomber(this.bombers.length));
+    this.follow.updateWorldMatrix(true, false);
+    const atX = this.follow.matrixWorld.elements[12]; // where this player is across the TV, for stereo
     this.orbit += dt * 1.4;
     const R = 0.28 * h, cruise = top + 0.6 * h; // a tight circle, right over their head
     this.bombers.forEach((b, i) => {
       const on = i < n;
-      if (on && b.state !== 'on') { if (b.state === 'off') b.age = 0; b.state = 'on'; } // a leaving one turns back
+      if (on && b.state !== 'on') { if (b.state === 'off') { b.age = 0; this.rearm(b); } b.state = 'on'; } // a leaving one turns back
       if (!on && b.state === 'on') { b.state = 'leaving'; b.gone = 0; }
       if (b.state === 'leaving' && (b.gone += dt / 1.2) >= 1) b.state = 'off';
       const pg = b.plane.group;
       pg.visible = b.state !== 'off';
-      if (!pg.visible) return;
+      if (b.fall) this.updateFall(b, dt, top);
+      if (!pg.visible) { b.engine?.stop(); b.engine = undefined; return; }
+      b.engine ??= engine();
       b.age += dt;
       if (on) b.phase += (((i * Math.PI * 2) / n) - b.phase) * Math.min(1, dt * 2); // spread out evenly round the circle
 
@@ -673,7 +577,8 @@ export class CharacterFx {
       // belly, its top and both sides.
       const lift = 0.1 * h * out, dy = Math.sin(2 * a) * lift;
       pg.position.set(Math.cos(a) * r,
-        top + 0.15 * h + (cruise + i * 0.06 * h - top - 0.15 * h) * out + away * 2 * h + dy + Math.sin(t * 3 + i) * 0.02 * h,
+        top + 0.15 * h + (cruise + i * 0.06 * h - top - 0.15 * h) * out + away * 2 * h + dy + Math.sin(t * 3 + i) * 0.02 * h
+          + this.climbing(b, dt),
         Math.sin(a) * r);
       pg.rotation.y = Math.atan2(Math.cos(a), Math.sin(a)) + Math.PI; // nose along the circle
       pg.rotation.x = out * (0.45 + 0.4 * Math.sin(a + 0.8)) + Math.sin(t * 5 + i) * 0.05; // banked into the turn, more or less, wobbling
@@ -681,36 +586,80 @@ export class CharacterFx {
       pg.scale.setScalar(0.3 + 0.7 * out);
       b.bomb.rotation.x = Math.sin(t * 4 + 1 + i) * 0.05; // the straps aren't great
       b.plane.prop?.quaternion.setFromAxisAngle(DOG_NOSE, t * 40 + i);
+
+      // Sound: the propeller climbs in pitch as it dives and drops as it climbs, louder on the near side of the circle.
+      const pan = (atX + pg.position.x) / 6, dive = -Math.cos(2 * a); // 1 = diving hardest
+      b.engine.set((1 + 0.12 * dive * out) * (1 + 0.4 * away) * (0.97 + 0.03 * i), 0.05 * (1 + 0.5 * Math.sin(a)) * (0.3 + 0.7 * out) * (1 - away), pan);
     });
+  }
+
+  /**
+   * The move to the question: every circling plane lets go of its nuke. They whistle down onto the player, which is
+   * where their phone is, and that's when the bombs land on the phone screen (with the whistle, on the phone). The
+   * planes keep circling, lighter.
+   * Returns whether any bomb dropped.
+   */
+  dropBombs() {
+    let any = false;
+    for (const b of this.bombers) {
+      if (b.state !== 'on' || b.fall || b.climb !== undefined || b.bomb.parent !== b.plane.group) continue;
+      b.climb = 0; // climbs first; lets go at the top (`climbing`)
+      any = true;
+    }
+    return any;
+  }
+
+  /**
+   * The drop's climb, as extra height: up for DROP_CLIMB s to a height still well in view, lets go of the nuke at the
+   * top, then settles back down over 2 s, lighter. The whole drop is over before anyone's reading the question.
+   */
+  private climbing(b: Bomber, dt: number) {
+    if (b.climb === undefined) return 0;
+    const c0 = b.climb, c = (b.climb += dt), up = 0.45 * this.h;
+    if (c0 < DROP_CLIMB && c >= DROP_CLIMB && b.bomb.parent === b.plane.group) {
+      this.follow.attach(b.bomb); // keeps where it is in the world, now free of the plane
+      b.fall = { vy: 0, from: b.bomb.position.y };
+    }
+    if (c < DROP_CLIMB) { const u = c / DROP_CLIMB; return up * u * u * (3 - 2 * u); }
+    const u = Math.min(1, (c - DROP_CLIMB) / 2);
+    if (u >= 1) b.climb = undefined;
+    return up * (1 - u * u * (3 - 2 * u));
+  }
+
+  /** A dropped nuke: falls, tipping nose-down, and shrinks away into the player as it reaches their shoulders. */
+  private updateFall(b: Bomber, dt: number, top: number) {
+    const f = b.fall!, bomb = b.bomb, h = this.h, low = top - 0.35 * h;
+    f.vy -= 5 * h * dt;
+    bomb.position.y += f.vy * dt;
+    const k = Math.min(1, dt * 3); // tipping nose down (its nose is its +x)
+    bomb.rotation.x -= bomb.rotation.x * k;
+    bomb.rotation.z += (-Math.PI / 2 - bomb.rotation.z) * k;
+    const u = (bomb.position.y - low) / Math.max(0.01, f.from - low);
+    bomb.scale.setScalar(Math.max(0, Math.min(1, u * 2)));
+    if (u <= 0) { bomb.visible = false; b.fall = undefined; }
+  }
+
+  /** Straps a fresh nuke back under the plane, for when it bursts out of a new box. */
+  private rearm(b: Bomber) {
+    b.fall = undefined;
+    b.climb = undefined;
+    b.plane.group.add(b.bomb);
+    b.bomb.position.copy(b.home);
+    b.bomb.rotation.set(0, 0, 0);
+    b.bomb.scale.setScalar(1);
+    b.bomb.visible = true;
   }
 
   /**
    * A Bomble dog plane: it bursts out of the popped box with the nuke strapped under its belly, lying along it, and
    * circles over their head for as long as Bomble lasts.
    */
-  private makeBomber(): Bomber {
-    const h = this.h, made = nuke(h * 0.17), k = (h * 0.17) / 1.04;
-    const nukeObj = made.group;
-    const strap = new THREE.MeshStandardMaterial({ color: 0x2a2622, roughness: 0.8 });
-    for (const [y, r] of [[0.3, 0.51], [0.68, 0.45]]) { // two straps round the body, each with a peg up to the belly
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(r * k, 0.025 * k, 6, 16), strap);
-      ring.rotation.x = Math.PI / 2;
-      ring.position.y = y * 1.12 * k;
-      const peg = new THREE.Mesh(new THREE.BoxGeometry(0.16 * k, 0.05 * k, 0.08 * k), strap);
-      peg.position.set((r + 0.07) * k, y * 1.12 * k, 0);
-      nukeObj.add(ring, peg);
-    }
-    nukeObj.rotation.z = Math.PI / 2; // nose-down along y → nose forward along +x, the plane's way
-    nukeObj.position.x = made.height / 2;
-    const bomb = new THREE.Group();
-    bomb.add(nukeObj);
-    bomb.position.set(-0.1 * k, -0.3 * k, 0); // tucked up against the belly (the propeller hangs lower than it)
-    const plane = dogPlane(h * 0.33); // tiny: about the nuke's size
-    plane.group.add(bomb);
+  private makeBomber(i: number): Bomber {
+    const { plane, bomb } = buildBomber(this.h * 0.33, i);
     plane.group.rotation.order = 'YXZ'; // heading, then bank, then pitch
     plane.group.visible = false;
     this.follow.add(plane.group);
-    return { plane, bomb, state: 'off', age: 0, gone: 0, phase: 0 };
+    return { plane, bomb, state: 'off', age: 0, gone: 0, phase: 0, home: bomb.position.clone() };
   }
 
   /** Remembers a bone before a tweak, so the next frame can undo it if the animation doesn't overwrite it. */
@@ -765,6 +714,7 @@ export class CharacterFx {
 
   dispose() {
     this.setBoxes([]);
+    for (const b of this.bombers) b.engine?.stop();
     this.follow.removeFromParent();
   }
 }

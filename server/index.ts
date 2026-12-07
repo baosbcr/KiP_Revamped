@@ -1,14 +1,17 @@
 // One process serves everything on one port: the TV page, the phone page, and the Socket.IO game channel.
 import express from 'express';
 import { createServer } from 'node:http';
+import { createServer as createHttps } from 'node:https';
 import { networkInterfaces } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { Server, type Socket } from 'socket.io';
 import { Rooms, RoomError, type Room } from './rooms.ts';
 import { questionsForGame } from './questions.ts';
+import { lanCert } from './lan-cert.ts';
 import { QUESTIONS_PER_GAME, type ClientToServer, type ServerToClient } from '../shared/protocol.ts';
 
 const PORT = Number(process.env.PORT ?? 3000);
+const HTTPS_PORT = Number(process.env.HTTPS_PORT ?? 3443);
 const isProd = process.env.NODE_ENV === 'production';
 
 interface SocketData { code?: string; role?: 'tv' | 'player'; playerId?: string }
@@ -29,6 +32,10 @@ const joinUrl = (code: string) => `http://${host()}:${PORT}/?r=${code}`;
 const app = express();
 const http = createServer(app);
 const io = new Server<ClientToServer, ServerToClient, Record<string, never>, SocketData>(http);
+// The same game over HTTPS too (lan-cert.ts), for the phone features that need it. Both share one Socket.IO.
+const tls = lanCert(host());
+const https = tls ? createHttps(tls, app) : null;
+if (https) io.attach(https);
 const rooms = new Rooms();
 
 app.get('/tv', (_req, res) => res.redirect('/tv.html'));
@@ -218,3 +225,7 @@ http.listen(PORT, '::', () => {
   console.log(`  TV:     http://localhost:${PORT}/tv`);
   console.log(`  Phones: http://${host()}:${PORT}/   (same Wi-Fi)`);
 });
+https?.listen(HTTPS_PORT, '::', () => {
+  console.log(`  HTTPS:  https://${host()}:${HTTPS_PORT}/   (self-signed: the phone warns once, tap Advanced → Proceed)`);
+});
+if (!https) console.log('  (No HTTPS: openssl not found.)');

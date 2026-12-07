@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>KiP Revamped · phone lab</title>
+<style>
+  * { box-sizing: border-box; }
+  /* The room's one colour as the ground (Science green here), like the TV. */
+  :root { --room: #bfe3c6; --ink: #1f3a27; }
+  html, body { margin: 0; height: 100%; font: 16px/1.3 system-ui, sans-serif; color: var(--ink); background: var(--room);
+               touch-action: manipulation; overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
+  /* The phone is always landscape (DESIGN.md). */
+  body { display: flex; flex-direction: column; padding: 10px 18px 8px; gap: 10px; }
+  /* Room on both sides for the corner buttons: settings top left, full screen top right. */
+  #q { font-weight: 800; font-size: 17px; display: flex; gap: 12px; align-items: baseline; min-height: 38px; align-items: center;
+       padding: 0 150px 0 44px; }
+  #q i { font-style: normal; opacity: .7; }
+  /* The answer cards: the TV's trays (DESIGN.md, direction C). The words are the contrast; colour stays soft. */
+  #answers { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 20px; flex: 1; padding: 6px; }
+  #answers button { position: relative; border: 0; border-radius: 10px; font: 800 22px/1.1 system-ui, sans-serif; color: var(--ink);
+    background: radial-gradient(ellipse at 50% 40%, #fff 0 55%, #fff3e0);
+    box-shadow: 0 0 0 5px #d9a400, 0 0 0 7px #f3d36b, 0 6px 12px #00000026; transition: transform .15s, opacity .25s; }
+  #answers button:active { transform: scale(.97); }
+  #answers button .sh { position: absolute; left: 10px; top: 8px; width: 24px; height: 24px; border-radius: 50%; color: #fff;
+    display: grid; place-items: center; font-size: 13px; }
+  #answers button.picked { box-shadow: 0 0 0 5px #d9a400, 0 0 0 7px #f3d36b, 0 0 0 12px var(--ink), 0 6px 12px #00000033; }
+  #answers.locked button:not(.picked) { opacity: .5; }
+  #answers.out button { opacity: 0.35; }
+  #status { min-height: 1.3em; font-weight: 800; }
+  .bar { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; align-items: center; }
+  .bar button { border: 1px solid #0002; background: #fffc; border-radius: 10px; padding: 5px 10px; font: inherit; font-size: 14px; color: var(--ink); }
+  .bar span { font-size: 14px; font-weight: 700; }
+  .low { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  #turn { display: none; position: fixed; inset: 0; z-index: 100; background: #1f1d1a; color: #fff;
+          place-items: center; text-align: center; font-weight: 700; font-size: 20px; padding: 24px; }
+  @media (orientation: portrait) { #turn { display: grid; } }
+  #sensor { position: fixed; left: 8px; top: 8px; z-index: 60; background: #1f1d1aE6; color: #fff; border-radius: 10px;
+            padding: 6px 10px; font: 13px/1.35 ui-monospace, monospace; white-space: pre; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="q"><i id="clock">20</i><span>Which planet has the most moons?</span></div>
+<div id="answers"></div>
+<div class="low">
+  <div id="status">Set the debuffs, then tap "New question".</div>
+  <div class="bar">
+    <button id="less">−</button><span id="count">1 Bomble</span><button id="more">+</button>
+    <button id="gless">−</button><span id="gcount">1 Gloop</span><button id="gmore">+</button>
+    <button id="drop">New question</button><button id="stop">End question</button><button id="tilt">Test tilt</button>
+  </div>
+</div>
+<div id="sensor" hidden></div>
+<div id="turn">Turn your phone sideways ↻</div>
+<script type="module" src="/phone/lab.ts"></script>
+</body>
+</html>

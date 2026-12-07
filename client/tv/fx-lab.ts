@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { Avatar, IDLE, loadCharacter } from './avatar.ts';
-import { CONDITIONS, type Condition } from './effects.ts';
+import { CONDITIONS, DROP_CLIMB, type Condition } from './effects.ts';
+import { phoneBomble, phoneBombsDrop, phoneQuestionOver } from '../bomble-sounds.ts';
 
 const $ = (id: string) => document.getElementById(id)!;
 const stage = $('stage');
@@ -58,6 +59,7 @@ new ResizeObserver(resize).observe(stage);
 // Like the game: boxes stack up on a player (their face shows what's inside), then the host's button pops them all
 // and the contents rain down. The condition buttons put one on directly, for tuning.
 let sel = 0;
+let phone = false; // play the selected player's phone sounds too (Bomble's barks, hum and drop whistle)
 const boxes: Condition[][] = avatars.map(() => []);
 const label = (c: Condition) => (c === 'shak' ? 'BIG SHAK' : c === 'sike' ? 'SIKE!' : c.toUpperCase());
 const NOTES: Record<Condition, string> = {
@@ -72,6 +74,10 @@ function popAll() {
   setTimeout(render, 900); // once the smoke has done its work
 }
 function clear(i: number) { boxes[i] = []; avatars[i].setBoxes([]); for (const c of CONDITIONS) avatars[i].setCondition(c, 0); }
+
+// The selected player's phone, when it's on: as many Bomble dogs as they have.
+function phoneSync() { phoneBomble(phone ? avatars[sel].fx.conditions.get('bomble') ?? 0 : 0); }
+setInterval(phoneSync, 300);
 
 function render() {
   $('who').replaceChildren(...avatars.map((_, i) => btn(NAMES[i], i === sel, () => { sel = i; render(); })));
@@ -102,6 +108,8 @@ function render() {
       clear(0); (['freeze', 'gloop', 'shak', 'dizzy', 'bomble'] as Condition[]).forEach(c => give(0, c)); sel = 0; render();
     }),
     btn('Clear all', false, () => { avatars.forEach((_, i) => clear(i)); render(); }),
+    btn('Next question: bombs drop', false, () => { avatars.forEach(a => a.dropBombs()); if (phone) { phoneBombsDrop(DROP_CLIMB); setTimeout(phoneQuestionOver, 8000); } }),
+    btn(`Hear ${NAMES[sel]}'s phone`, phone, () => { phone = !phone; phoneSync(); render(); }),
   );
 }
 function btn(text: string, on: boolean, click: () => void) {

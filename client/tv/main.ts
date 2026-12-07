@@ -230,6 +230,7 @@ function renderGame(state: RoomState, g: GameView) {
         const a = avatars.get(p.id)!;
         const [x, z] = spots.get(p.id)!;
         if (reload) a.place(x, z); else a.walkTo(x, z, 1.2);
+        if (!reload) a.dropBombs(); // Bomble: the nukes drop onto their phones as the question comes up
       }
       speak(g.question);
     }

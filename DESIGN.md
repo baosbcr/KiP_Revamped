@@ -6,8 +6,21 @@ Timings are placeholders. They get tuned once the game runs.
 - **Audience:** a private pilot with friends, then an open-source release. Memes and assets get cleaned up before release.
 - **Roles:** João designs and playtests, Claude builds. There is no deadline, so quality comes before speed.
 - **Setup:** a laptop on HDMI runs the server and the TV page. Phones join over the home Wi-Fi.
-- **Phone controller: always landscape** (2026-12-06), in every stage, not only the special rounds. The current
-  phone page doesn't handle orientation yet.
+- **Phone controller: always landscape** (2026-12-06), in every stage, not only the special rounds. The four
+  answers sit **2 × 2** (top left, top right, bottom left, bottom right; 2026-12-07), not in a row.
+  **The contrast is the answer, not the colour** (João, 2026-12-07): the words are the darkest, biggest thing on a
+  card; arena colour and shape stay soft. The cards need more life than flat blocks. Storyboard:
+  https://claude.ai/artifact/G3Wuqbg3QphuQzwgXjxmGi
+  - **Look: the TV trays** (direction C, João's favourite, 2026-12-07): white glowing panels in gold frames, the arena
+    shape as a small coin, the words in the room's dark colour.
+  - The phone cards **don't have to match the TV** (2026-12-07).
+  - **The phone shows no result** (2026-12-07): nothing about right or wrong is known on the phone. The reveal is
+    the TV's alone. The current
+  phone page doesn't handle orientation yet. It **asks to go full screen** when it opens (2026-12-07,
+  `client/phone/fullscreen.ts`), which also locks it sideways where the browser allows (Android); "Not now" leaves a
+  full-screen button in the **top-right** corner, which also **leaves** full screen once in it. iPhones only allow full
+  screen for videos, so they get no prompt. The **top-left** corner has a **settings** gear (2026-12-07,
+  `client/phone/settings.ts`): for now a **volume slider** for the game's sounds on that phone, remembered there.
 - **Players:** usually 6–8, so timings and the arena layout are tuned for a full house. A game lasts about 30 min.
 - **Content:** English only. Questions come from Open Trivia DB.
 - **Look:** the KayKit chunky toy style.
@@ -216,6 +229,11 @@ score going in (more points, higher start). Faster right answers climb more step
 - Storyboard: https://claude.ai/artifact/1wKSuPTg8HGgKvUKJkhjg6
 
 ## Debuffs: box delivery
+
+**Debuff sounds: the TV keeps only the ambient, the phone gets the rest** (decided 2026-12-07, from Bomble). The TV
+plays a debuff's background sound, the kind that belongs to what's on screen (Bomble's propellers), and nothing that
+calls for attention: barks, whistles, stings and the like go to the affected player's phone. The TV will have a lot
+going on at once (host, music, the question, every player's debuffs), so it mustn't crowd up. Every debuff follows this.
 Happens on the question stage's landing strip, right after everyone lands, **in a close-up on the players only**: the
 trays and the question aren't in view, which leaves the whole screen for the chaos. Once everything has been delivered
 and exploded, **the camera pans out** to reveal the trays, and the question starts (2026-12-05).
@@ -240,10 +258,55 @@ and exploded, **the camera pans out** to reveal the trays, and the question star
      (Big Shak), spins (Dizzy Wizzy) and glitches (Sike!), ice block and all.
    - **Freeze**: the character is encased in an ice block.
    - **Gloop**: gloopy green ink.
+     **On the phone** (decided 2026-12-07, like KiP): flat green slime **fully covers every answer, even at one
+     stack**, and you rub it off with your finger. It's flat, smooth goo with soft ragged edges, not splats.
+     **You don't have to wipe a card clean to answer it**: tap it as soon as you can read enough. **Each extra stack is
+     another coat** to rub through. (My suggestion, to confirm: a touch that moves is a rub; a short touch that
+     doesn't move picks the card under it.)
    - **Bomble**: a tiny dog plane circles over the player's head with a nuke strapped under it (models below). On the
      phone, answering works **1 to 1 like KiP's Bomble** (bombs bounce around the answer screen, tap them to blow
-     them, get caught and you're timed out briefly), with the bombs drawn as tiny nukes filling the screen: short,
-     stubby, almost round, with a tail stabilizer.
+     them, get caught and you're timed out briefly). The bouncing bombs on the phone are the **same dog planes with the
+     nuke strapped under them** as on the TV (decided 2026-12-07), so the phone and the TV match.
+     **The phone's Bomble screen** (2026-12-07, `client/phone/bomble.ts`, try it at `/phone-lab.html`): **just the
+     bombs** fly over the answer screen as an overlay (the dog planes stay on the TV), more as Bombles stack (1 → 4 bombs, 2 → 6, 3 → 8, 4 → 9,
+     5 → 10, to tune; one dog barking per Bomble), nose first,
+     slowly turning round their length. When the player gets to the question they're **already there**, at random
+     spots and already flying (no drop-in; João, 2026-12-07). They fly in semi-straight lines (the heading drifts a little): some bounce off the screen's edges for a
+     while, some cross from one side to the other, or top to bottom, or bottom to top, then come back on another
+     pass. Touch one and it blows up (a boom, the whizzbang's end) and the touch doesn't reach the answer underneath. A
+     finger that slides into one while pressed (rubbing Gloop off, say) sets it off too (2026-12-07);
+     **the timeout stops everything** (2026-12-07): a dimmed cover with a countdown blocks answering and rubbing
+     Gloop off, a rub already going included, and the phone buzzes where it can;
+     it flies back in from an edge 3 s later. The timeout is the game's to set (the lab uses 2 s). Drawn in 3D with the TV's own
+     nuke at three-quarters of the screen's resolution, smoothed. Landscape, like every phone screen. When it goes
+     into the real phone flow, load it (and three.js) only when a player gets Bomble.
+     With more than one plane on a player, each gets its own colour (pink, then blue, yellow, green, purple).
+     **The drop** (decided 2026-12-07): at the move to the question, every plane climbs for 0.6 s to a height still
+     well in view, lets go of its nuke at the top, and the nuke falls tipping nose-down and shrinks away into the
+     player, about 0.75 s, which is when the bombs land on their phone screen. It's all over in about 1.4 s, before
+     anyone's reading the question. The planes then settle back down and keep circling, lighter. (`dropBombs`; the
+     question box covers the top of the TV picture, so check the climb height once Bomble is in the game.)
+     **Sounds** (`client/bomble-sounds.ts`), all CC0 from Freesound, in `client/public/sounds/` (Freesound's HQ
+     previews). **The TV plays only the propellers; the barks and the whistle are on the phone**, so the TV doesn't
+     get crowded (the rule for every debuff, below).
+     - **Propeller** (TV, and on the phone too): "Cartoon Propeller (Loop) Small and Fast" by Mish7913
+       ([741363](https://freesound.org/people/Mish7913/sounds/741363/)). On the TV, one quiet loop per plane, higher
+       as it dives, lower as it climbs, louder on the near side of the circle. On the phone, one loop per Bomble the
+       player has, stacked, each a little off the others' pitch, **only while the dogs
+       bark** (before the question): it fades out as the bombs fall.
+     - **Barks** (phone), derpy and happy, a bit quieter than the hum's peaks: "Small Dog Barking and Sneezing" by
+       bowlingballout ([678970](https://freesound.org/people/bowlingballout/sounds/678970/)) and "Small dog bark" by
+       giddster ([484297](https://freesound.org/people/giddster/sounds/484297/)). **One dog, one voice**: each dog
+       keeps one of the two samples (alternating) at its own pitch. The long clip is cut into barks by loudness as it
+       loads and plays strips of 2-3 in a row (pauses and all, up to 2.5 s), pitched up about 25%. The short one is a
+       single bark, so it's varied every time: one to three yaps in a row, each at its own pitch, length, loudness
+       and spacing, now and then a long low one. Most dogs bark as they arrive, then about every 10 s a dog, **only before the
+       question**: from Bomble landing until the bombs drop, never while answering. One bark at a time: a dog that
+       wants to bark waits its turn, for up to 4 s.
+     - **Whistle** (phone): the falling end of "Whizzbang Drop" by SvennSound
+       ([434739](https://freesound.org/people/SvennSound/sounds/434739/)), cut off before the boom, quickened; it
+       plays as the bombs drop onto the screen.
+     - **Nothing muffles a bark**: the hum and whistle dip to a fifth while a dog barks, then come back.
    - **Nibblers** (model picked 2026-12-07): Quaternius' low-poly Rat (CC0, [poly.pizza](https://poly.pizza/m/iltq5bVNaV)).
      Not its own run cycle: we animate it in code, Nibblers-style but funny in its lack of effort (a slow waddle, a
      half-hearted nibble, stopping to just sit there).
@@ -356,8 +419,9 @@ reports the answer as usual. The server stays the referee for timing.
   - **The fill is mostly shaking time**, cut slightly for consistent, intense shaking. That way a phone with a more
     responsive sensor doesn't break the gimmick. The amounts get tuned later, including for the finale.
 - Build note for the two sensor debuffs: the tilt and motion sensors are **only available on HTTPS pages**, and
-  iPhones also need a one-time "allow motion" tap. Today the phone page is plain HTTP over the LAN, so these need
-  HTTPS on the LAN first (to be tested on real phones).
+  iPhones also need a one-time "allow motion" tap. The server now also serves HTTPS on port 3443 (2026-12-07,
+  `server/lan-cert.ts`: a self-signed certificate, so phones warn once). The phone lab's "Test tilt" button shows
+  whether the sensor can be read and how many updates a second arrive: the two go/no-go checks, on real phones.
 
 
 **How each kind is delivered**
