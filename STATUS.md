@@ -34,10 +34,13 @@ propellers on the TV; it drops its nuke at the move to the question, `dropBombs`
 step). The phone's Bomble sounds (barks, hum, drop whistle) are ready in `client/bomble-sounds.ts` (`phoneBomble`,
 `phoneBombsDrop`) and drive the phone's Bomble screen (`client/phone/bomble.ts`: the bombs flying over the answers, touch one and it
 blows up), tried at **`/phone-lab.html`** (dev only, landscape; open it on a phone on the same Wi-Fi). The phone page and the lab ask to go full
-screen (and lock sideways) when they open. HTTPS runs alongside on port 3443 (self-signed); the lab's "Test
-tilt" reads the tilt sensor there. The lab's answers are now the TV-tray cards (direction C), and it
+screen (and lock sideways) when they open. HTTPS runs alongside on port 3443 (self-signed), for the sensor debuffs later.
+The lab's answers are now the TV-tray cards (direction C), and it
 has **Gloop** too (`client/phone/gloop.ts`: flat goo over every card, one coat per stack, rub to read, tap to answer
-through it, a squelch while rubbing), so Bomble and Gloop can be tried together. On a PC the lab shows in a
+once 90% of a card is clean, silent) and **Freeze** (`client/phone/freeze.ts`: an ice block per card, tap to
+break), so the debuffs can be tried together. The lab's only button is **New question**: the debuffs are set from
+the PC (`/lab/debuffs?bomble=&gloop=&freeze=`, dev only), and `scripts/phone-reload.mjs` reloads it on an Android
+phone over adb + Chrome remote debugging. On a PC the lab shows in a
 915 × 412 phone frame. Not in the real phone
 flow yet. The FX lab can also play one player's phone sounds. Boxes and conditions never overlap: `popBoxes` covers the stack and then the
 whole player in white smoke, swaps the boxes for their conditions inside it, and fades to reveal them (about 2 s). Try them at **`/fx.html`** (dev only). Not wired into the game yet, since

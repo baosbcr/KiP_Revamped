@@ -257,12 +257,24 @@ and exploded, **the camera pans out** to reveal the trays, and the question star
    - **Conditions combine**: they all have to work on the same character at once. A frozen player still vibrates
      (Big Shak), spins (Dizzy Wizzy) and glitches (Sike!), ice block and all.
    - **Freeze**: the character is encased in an ice block.
+     **On the phone** (2026-12-13): each answer card is in its own block of ice that you **tap to break**, then tap
+     again to answer. The ice is see-through enough to read the words (thicker and frostier per stack, never hidden:
+     that's Gloop's job) and textured like KiP's (deep patches, frosty rim, upright fracture lines, bubbles), drawn
+     fresh per card. **The break is a build-up**: each tap's cracks are bigger than the last (a small star first, a
+     web across the whole block just before it goes), the block clouds over and shakes harder, chips fly, the buzz
+     lengthens and the tink drops in pitch with a growing crunch; then it shatters. Taps to break, my suggestion: 3 at
+     one stack, then 2 more per stack (3, 5, 7, 9).
+   - **Phone debuffs stack in layers** (João, 2026-12-13), bottom up: the cards, **Freeze's ice**, **Gloop's goo**,
+     **Bomble's bombs** on top of all. With Gloop and Freeze together you rub the goo off first (90% of the card),
+     then your taps reach the ice. A swipe wipes one coat at a time. **Once you've answered, the bombs go**: nothing
+     left to guard (the barks and hum still wait for the question's end).
    - **Gloop**: gloopy green ink.
      **On the phone** (decided 2026-12-07, like KiP): flat green slime **fully covers every answer, even at one
      stack**, and you rub it off with your finger. It's flat, smooth goo with soft ragged edges, not splats.
-     **You don't have to wipe a card clean to answer it**: tap it as soon as you can read enough. **Each extra stack is
-     another coat** to rub through. (My suggestion, to confirm: a touch that moves is a rub; a short touch that
-     doesn't move picks the card under it.)
+     **Each extra stack is another coat** to rub through. A touch that moves is a rub; a short touch that doesn't
+     move is a tap. **A tap answers a card only once at least 90% of it is wiped clean** (2026-12-13, replacing "you
+     don't have to wipe it clean": tapping through the goo allowed blind picks). The wipe is a smooth band, a little
+     wider than first built, each finger on its own. **Rubbing is silent** (2026-12-13).
    - **Bomble**: a tiny dog plane circles over the player's head with a nuke strapped under it (models below). On the
      phone, answering works **1 to 1 like KiP's Bomble** (bombs bounce around the answer screen, tap them to blow
      them, get caught and you're timed out briefly). The bouncing bombs on the phone are the **same dog planes with the
@@ -420,8 +432,9 @@ reports the answer as usual. The server stays the referee for timing.
     responsive sensor doesn't break the gimmick. The amounts get tuned later, including for the finale.
 - Build note for the two sensor debuffs: the tilt and motion sensors are **only available on HTTPS pages**, and
   iPhones also need a one-time "allow motion" tap. The server now also serves HTTPS on port 3443 (2026-12-07,
-  `server/lan-cert.ts`: a self-signed certificate, so phones warn once). The phone lab's "Test tilt" button shows
-  whether the sensor can be read and how many updates a second arrive: the two go/no-go checks, on real phones.
+  `server/lan-cert.ts`: a self-signed certificate, so phones warn once). The phone lab had a "Test tilt" button for the two
+  go/no-go checks (can the sensor be read, how many updates a second); it was dropped from the lab on 2026-12-13 and
+  is in git history (97d17b1) when the sensor debuffs come up.
 
 
 **How each kind is delivered**

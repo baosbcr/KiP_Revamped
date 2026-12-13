@@ -25,7 +25,7 @@ type Flyer = {
   cruise: number; // its own speed: a bump changes its direction, never how fast it goes
 };
 
-export type BombleScreen = { set(n: number): void; drop(delay?: number): void; stop(): void; readonly count: number;
+export type BombleScreen = { set(n: number): void; drop(delay?: number): void; calm(): void; stop(): void; readonly count: number;
   peek(): unknown };
 
 /**
@@ -59,7 +59,7 @@ export function bombleScreen(opts: { onHit?: () => void; timeout?: number } = {}
 
   const flyers: Flyer[] = [];
   let wanted = 0, stacks = 0, live = false, raf = 0, last = performance.now();
-  const speed = () => len * (1.1 + Math.random() * 0.5); // per second
+  const speed = () => len * (1.3 + Math.random() * 0.55); // per second (nudged up 2026-12-13)
 
   function make(i: number): Flyer {
     const made = nuke(66); // built about 100 long, scaled to `len`
@@ -139,13 +139,18 @@ export function bombleScreen(opts: { onHit?: () => void; timeout?: number } = {}
     if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); }
   }
 
-  function stop() {
+  /** The player has answered: the bombs have nothing left to guard, so they go. The sounds wait for the question's end. */
+  function calm() {
     live = false;
-    phoneQuestionOver();
     for (const f of flyers) { f.mode = 'wait'; f.group.visible = false; }
     cancelAnimationFrame(raf);
     raf = 0;
     renderer.clear();
+  }
+
+  function stop() {
+    calm();
+    phoneQuestionOver();
   }
 
   // Touches: a touch on a bomber blows it up and is swallowed; anything else goes through to the answers. A finger
@@ -294,5 +299,5 @@ export function bombleScreen(opts: { onHit?: () => void; timeout?: number } = {}
 
   // peek: each bomber's state, for checks.
   const peek = () => flyers.map(f => ({ mode: f.mode, pos: f.pos.toArray().map(Math.round), vel: f.vel.toArray().map(Math.round), side: f.side, q: f.group.quaternion.toArray().map(v => +v.toFixed(2)) }));
-  return { set, drop, stop, peek, get count() { return stacks; } };
+  return { set, drop, calm, stop, peek, get count() { return stacks; } };
 }

@@ -39,6 +39,18 @@ if (https) io.attach(https);
 const rooms = new Rooms();
 
 app.get('/tv', (_req, res) => res.redirect('/tv.html'));
+
+// The phone lab's debuffs, set from the PC (dev only): GET /lab/debuffs?bomble=2&gloop=1&freeze=0 changes any of
+// them, plain GET /lab/debuffs reads them. The lab polls it, so the phone only needs its "New question" button.
+const labDebuffs = { bomble: 0, gloop: 0, freeze: 0 };
+if (!isProd) app.get('/lab/debuffs', (req, res) => {
+  for (const k of Object.keys(labDebuffs) as (keyof typeof labDebuffs)[]) {
+    const v = Number(req.query[k]);
+    if (req.query[k] !== undefined && Number.isInteger(v)) labDebuffs[k] = Math.max(0, Math.min(5, v));
+  }
+  res.set('Cache-Control', 'no-store').json(labDebuffs);
+});
+
 if (isProd) {
   app.use(express.static(fileURLToPath(new URL('../dist/client/', import.meta.url))));
 } else {
