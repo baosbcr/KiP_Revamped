@@ -264,7 +264,7 @@ and exploded, **the camera pans out** to reveal the trays, and the question star
      web across the whole block just before it goes), the block clouds over and shakes harder, chips fly, the buzz
      lengthens and the tink drops in pitch with a growing crunch; then it shatters. Taps to break, my suggestion: 3 at
      one stack, then 2 more per stack (3, 5, 7, 9).
-   - **Phone debuffs stack in layers** (João, 2026-12-13), bottom up: the cards, **Freeze's ice**, **Gloop's goo**,
+   - **Phone debuffs stack in layers** (João, 2026-12-13), bottom up: the cards (with **Nibblers'** bites), **Freeze's ice**, **Gloop's goo**,
      **Bomble's bombs** on top of all. With Gloop and Freeze together you rub the goo off first (90% of the card),
      then your taps reach the ice. A swipe wipes one coat at a time. **Once you've answered, the bombs go**: nothing
      left to guard (the barks and hum still wait for the question's end).
@@ -322,6 +322,12 @@ and exploded, **the camera pans out** to reveal the trays, and the question star
    - **Nibblers** (model picked 2026-12-07): Quaternius' low-poly Rat (CC0, [poly.pizza](https://poly.pizza/m/iltq5bVNaV)).
      Not its own run cycle: we animate it in code, Nibblers-style but funny in its lack of effort (a slow waddle, a
      half-hearted nibble, stopping to just sit there).
+     **On the phone** (2026-12-13, my suggestions to confirm): the letters are **already eaten when the question
+     shows** (eaten live, fast readers would beat the rats), each gap left with a few crumbs. Spaces stay, so word
+     lengths still show, and **every word keeps at least one letter**. Share eaten: 30% at one stack, then 45%, 55%,
+     65%. **The rats are caught in the act** (João, 2026-12-13): as the question shows, big rats **seen from above**
+     (**4 at one stack, then 3 more per stack**, my suggestion) are caught **at random spots** and bolt off **the instant the question is revealed**, **in random
+     directions**, zigzagging in a panic: chaotic, and gone in about half a second. It's the bottom layer: the bites are on the card itself, under Freeze's ice and Gloop's goo.
    - **Bomble's model** (2026-12-07): our own, built in code (`nuke()` in `client/tv/effects.ts`), so no licence or
      credit needed. A fat, almost round olive body, a red nose, a hazard-yellow band with radiation signs, and four fins
      in a square box stabilizer (slightly oversized fins, and the body a touch longer than round). Hangs nose-down

@@ -4,6 +4,7 @@
 import { bombleScreen } from './bomble.ts';
 import { gloopScreen } from './gloop.ts';
 import { freezeScreen } from './freeze.ts';
+import { nibblersScreen } from './nibblers.ts';
 import { askFullscreen } from './fullscreen.ts';
 import { phoneSettings } from './settings.ts';
 import { ARENAS } from '../../shared/protocol.ts';
@@ -42,15 +43,16 @@ const screen = bombleScreen({
 });
 const gloop = gloopScreen(cards);
 const freeze = freezeScreen(cards);
+const nibblers = nibblersScreen(cards);
 
 // The debuffs are set from the PC (GET /lab/debuffs?bomble=2&gloop=1&freeze=0, see server/index.ts). The lab polls
 // them, so a Bomble set between questions starts its barks here without touching the phone.
-let n = 0, g = 0, f = 0, clock: ReturnType<typeof setInterval> | undefined;
+let n = 0, g = 0, f = 0, r = 0, clock: ReturnType<typeof setInterval> | undefined;
 async function poll() {
   try {
     const d = await (await fetch('/lab/debuffs', { cache: 'no-store' })).json();
     const changed = d.bomble !== n || d.gloop !== g || d.freeze !== f;
-    n = d.bomble; g = d.gloop; f = d.freeze;
+    n = d.bomble; g = d.gloop; f = d.freeze; r = d.nibblers ?? 0;
     if (changed && !open) screen.set(n); // mid-question changes wait for the next one
   } catch { /* the server restarting: try again next time */ }
 }
@@ -65,6 +67,8 @@ $('drop').onclick = async () => {
   status.textContent = '';
   screen.set(n);
   freeze.set(f);
+  nibblers.set(r);
+  nibblers.cover(); // bottom up: the eaten letters on the cards,
   freeze.cover(); // the ice, with Gloop's goo over it
   gloop.set(g);
   gloop.cover();
@@ -81,7 +85,8 @@ function end(text: string) {
   screen.set(n);
   gloop.clear();
   freeze.clear();
+  nibblers.clear();
   status.textContent = text;
 }
 
-Object.assign(window, { phoneLab: { screen, gloop, freeze, end } });
+Object.assign(window, { phoneLab: { screen, gloop, freeze, nibblers, end } });

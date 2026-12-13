@@ -37,9 +37,9 @@ blows up), tried at **`/phone-lab.html`** (dev only, landscape; open it on a pho
 screen (and lock sideways) when they open. HTTPS runs alongside on port 3443 (self-signed), for the sensor debuffs later.
 The lab's answers are now the TV-tray cards (direction C), and it
 has **Gloop** too (`client/phone/gloop.ts`: flat goo over every card, one coat per stack, rub to read, tap to answer
-once 90% of a card is clean, silent) and **Freeze** (`client/phone/freeze.ts`: an ice block per card, tap to
-break), so the debuffs can be tried together. The lab's only button is **New question**: the debuffs are set from
-the PC (`/lab/debuffs?bomble=&gloop=&freeze=`, dev only), and `scripts/phone-reload.mjs` reloads it on an Android
+once 90% of a card is clean, silent) **Freeze** (`client/phone/freeze.ts`: an ice block per card, tap to
+break) and **Nibblers** (`client/phone/nibblers.ts`: letters already eaten, a rat per card), so the debuffs can be tried together. The lab's only button is **New question**: the debuffs are set from
+the PC (`/lab/debuffs?bomble=&gloop=&freeze=&nibblers=`, dev only), and `scripts/phone-reload.mjs` reloads it on an Android
 phone over adb + Chrome remote debugging. On a PC the lab shows in a
 915 × 412 phone frame. Not in the real phone
 flow yet. The FX lab can also play one player's phone sounds. Boxes and conditions never overlap: `popBoxes` covers the stack and then the
