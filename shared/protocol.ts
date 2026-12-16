@@ -19,6 +19,19 @@ export const ANSWER_MS = 20_000;
 /** Everyone walks to their arena, then the right one lights up. */
 export const REVEAL_MS = 5_500;
 export const TALLY_MS = 4_000;
+/**
+ * The box toss before a question (DESIGN.md, Debuffs: box delivery), in a close-up on the players: the boxes land in
+ * front of their owners, get thrown one after another onto their targets' heads, then all pop at once.
+ */
+export const BOX_LAND_MS = 1_500;
+export const THROW_GAP_MS = 800;
+export const THROW_FLIGHT_MS = 700;
+export const POP_MS = 2_200;
+/** Into the pop, when the smoke has swallowed the boxes and what was inside comes out (the TV's POP.apply). */
+export const POP_APPLY_MS = 700;
+export const boxesMs = (throws: number) => BOX_LAND_MS + throws * THROW_GAP_MS + THROW_FLIGHT_MS + POP_MS;
+/** Reading the question before the answers show: 3 s plus 0.2 s a word, at most 7 s. */
+export const readMs = (question: string) => Math.min(7_000, 3_000 + 200 * question.trim().split(/\s+/).length);
 /** A correct answer earns BASE_POINTS, plus up to SPEED_POINTS for answering fast. */
 export const BASE_POINTS = 500;
 export const SPEED_POINTS = 500;
@@ -37,11 +50,15 @@ export type Debuff = (typeof DEBUFFS)[number];
 export type Debuffs = Partial<Record<Debuff, number>>;
 export const MAX_STACKS = 5;
 
+/** One Power Play box: who throws it, at whom, and what's inside. */
+export interface Throw { from: string; to: string; power: Debuff }
+
 /**
- * question: answers open, phones tap. reveal: characters walk to their arena, the right one lights up.
- * tally: the counters add this question's points.
+ * boxes: the box toss, only when someone has Power Plays coming. read: the question shows, the answers don't yet
+ * (blank trays, blank cards), and the debuffs are already on. question: answers open, phones tap. reveal: characters
+ * walk to their arena, the right one lights up. tally: the counters add this question's points.
  */
-export type Step = 'question' | 'reveal' | 'tally';
+export type Step = 'boxes' | 'read' | 'question' | 'reveal' | 'tally';
 
 export interface GameView {
   step: Step;
@@ -51,8 +68,10 @@ export interface GameView {
   category: string;
   difficulty: string;
   question: string;
+  /** Blank strings until the question step, so nobody reads ahead. */
   answers: string[];
   /** Server clock (ms). Clients correct for their own clock with serverNow. */
+  stepStartedAt: number;
   stepEndsAt: number;
   answerEndsAt: number;
   serverNow: number;
@@ -67,6 +86,8 @@ export interface GameView {
   /** Debuffs on players for this question (they last one question), and those waiting for the next one. */
   debuffs: Record<string, Debuffs>;
   next: Record<string, Debuffs>;
+  /** This question's boxes, in throwing order (the boxes step plays them). */
+  throws: Throw[];
 }
 
 export interface PublicPlayer {

@@ -229,7 +229,7 @@ export class Avatar {
   }
 
   /** The Power Play boxes they hold overhead, bottom first ("?" until opened). */
-  setBoxes(labels: string[]) { this.fx.setBoxes(labels); }
+  setBoxes(labels: string[], thrown = false) { this.fx.setBoxes(labels, thrown); }
   /** The host's button: the boxes burst and their contents rain down on them as conditions. */
   popBoxes(contents: Condition[]) { this.fx.pop(contents); }
   /** Puts a condition on them, or takes it off with 0. Conditions combine. */

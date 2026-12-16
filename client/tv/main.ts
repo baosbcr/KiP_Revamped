@@ -3,10 +3,12 @@ import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import QRCode from 'qrcode';
 import { socket, session } from '../net.ts';
 import { Avatar, IDLE, loadCharacter } from './avatar.ts';
-import { ArenaStage, STAGE_WIDTH, WAIT_Z, ARENA_Z } from './arenas.ts';
+import { ArenaStage, STAGE_WIDTH, STAGE_FRONT, WAIT_Z } from './arenas.ts';
+import { boxMesh, CONDITIONS, type Condition } from './effects.ts';
 import { speak, toggleMute } from './voice.ts';
 import {
-  ANSWER_MS, ARENAS, MIN_PLAYERS, MAX_PLAYERS, type GameView, type PublicPlayer, type RoomState,
+  ANSWER_MS, ARENAS, BOX_LAND_MS, MIN_PLAYERS, MAX_PLAYERS, THROW_FLIGHT_MS, THROW_GAP_MS,
+  type Debuff, type GameView, type PublicPlayer, type RoomState, type Throw,
 } from '../../shared/protocol.ts';
 
 const SPACING = 1.4;
@@ -52,7 +54,6 @@ function resize() {
   camera.updateProjectionMatrix();
   frame();
 }
-new ResizeObserver(resize).observe(stage);
 
 // ---- avatars ----
 const avatars = new Map<string, Avatar>();
@@ -60,8 +61,14 @@ const gltf = await loadCharacter();
 const charHeight = new Avatar(gltf).height;
 const camTarget = new THREE.Vector3(), lookTarget = new THREE.Vector3();
 
-/** What the camera frames: the lobby line-up, or the whole arena stage. */
-let shot: { kind: 'lineup'; n: number } | { kind: 'arenas' } = { kind: 'lineup', n: 0 };
+/**
+ * What the camera frames: the lobby line-up; a close-up on the players on the landing strip for the box toss; the
+ * players and the question while it's read (no trays, so no answers); or the whole stage with the trays.
+ */
+type Shot = { kind: 'lineup'; n: number } | { kind: 'close'; n: number } | { kind: 'read'; n: number } | { kind: 'arenas' };
+let shot: Shot = { kind: 'lineup', n: 0 };
+// Watched only from here: resize() frames the camera, which needs the character height and shot above.
+new ResizeObserver(resize).observe(stage);
 function frame() {
   const hfov = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect);
   if (shot.kind === 'lineup') {
@@ -70,12 +77,21 @@ function frame() {
     const dist = Math.max(width / 2 / Math.tan(hfov / 2), charHeight * 3.2);
     camTarget.set(0, charHeight * 1.1 + dist * 0.12, dist);
     lookTarget.set(0, charHeight * 0.55, 0);
+  } else if (shot.kind === 'close' || shot.kind === 'read') {
+    // The players on the landing strip, with room above their heads: for the boxes stacking up, or for the
+    // question box, which covers the top of the picture while it's read.
+    const read = shot.kind === 'read';
+    const width = Math.max(4.5, shot.n * Math.min(SPACING, 13 / Math.max(1, shot.n)) + 2) * (read ? 1.25 : 1);
+    const dist = Math.max(width / 2 / Math.tan(hfov / 2), charHeight * 4);
+    camTarget.set(0, charHeight * (read ? 1.2 : 1.1) + dist * 0.18, WAIT_Z + dist);
+    lookTarget.set(0, charHeight * (read ? 1.35 : 1.15), WAIT_Z);
   } else {
-    // Higher up and tilted down, so the floor panels read. The question box covers the top of the picture.
-    // The front edge of the arenas is nearer the camera than the look point, so it needs extra margin.
-    const dist = ((STAGE_WIDTH + 1.5) / 2 / Math.tan(hfov / 2)) * 1.1;
-    camTarget.set(0, dist * 0.5, ARENA_Z + dist * 0.85);
-    lookTarget.set(0, 0.6, (ARENA_Z + WAIT_Z) / 2 + 0.4);
+    // Higher up and tilted down over the 2×2 grid, so every tray reads, with the landing strip at the back. The
+    // question box covers the top of the picture.
+    const depth = STAGE_FRONT - WAIT_Z;
+    const dist = Math.max((STAGE_WIDTH + 1) / 2 / Math.tan(hfov / 2), depth * 1.6);
+    camTarget.set(0, dist * 0.78, STAGE_FRONT + dist * 0.5);
+    lookTarget.set(0, 0, (STAGE_FRONT + WAIT_Z) / 2 - 0.6);
   }
 }
 
@@ -209,31 +225,48 @@ function renderGame(state: RoomState, g: GameView) {
   clockOffset = g.serverNow - Date.now();
   answerEndsAt = g.answerEndsAt;
   const key = `${g.index}:${g.step}`;
-  const fresh = staged !== '' && key !== staged; // a real transition, not a TV reload
-  const reload = staged === '';
+  const reload = firstRender; // the TV page loaded mid-game: place everything, animate nothing
+  const fresh = !reload && key !== staged; // a real transition
   if (key !== staged) clearTimeout(lightTimer);
+  document.body.dataset.step = g.step;
+  const n = state.players.length;
 
-  shot = { kind: 'arenas' };
-  arenas.show(true);
+  // boxes: the close-up toss. read and question: the players and the question only; the answers are on the phones,
+  // and showing the trays would give the tiles away. Time-up (reveal on): the camera pans out to the trays.
+  const before = g.step === 'boxes' || g.step === 'read';
+  const answering = before || g.step === 'question';
+  shot = g.step === 'boxes' ? { kind: 'close', n } : answering ? { kind: 'read', n } : { kind: 'arenas' };
+  arenas.show(!answering);
   $('qnum').textContent = `Question ${g.index + 1} of ${g.total} · ${g.category}`;
   $('qtext').textContent = g.question;
-  $('qbox').classList.toggle('done', g.step !== 'question');
+  $('qbox').classList.toggle('done', g.step === 'reveal' || g.step === 'tally');
 
   for (const p of state.players) avatars.get(p.id)?.setAnswered(g.step === 'question' && g.answered.includes(p.id));
-  wearDebuffs(state, g);
 
+  if (before && key !== staged) {
+    // Back on the landing strip for the next question (or there already).
+    const spots = waitingSpots(state.players);
+    for (const p of state.players) {
+      const a = avatars.get(p.id)!;
+      const [x, z] = spots.get(p.id)!;
+      if (reload) a.place(x, z); else if (g.step === 'boxes' || !a.walking) a.walkTo(x, z, 1.2);
+    }
+    arenas.light(null);
+  }
+  if (g.step === 'boxes' && key !== staged) {
+    clearConditions(state);
+    if (fresh) startToss(g.throws, waitingSpots(state.players), g.stepStartedAt);
+  }
+  if (g.step === 'read' && key !== staged) {
+    endToss();
+    wearDebuffs(state, g);
+    speak(g.question);
+  }
   if (g.step === 'question') {
     if (key !== staged) {
-      arenas.setAnswers(g.answers);
-      arenas.light(null);
-      const spots = waitingSpots(state.players);
-      for (const p of state.players) {
-        const a = avatars.get(p.id)!;
-        const [x, z] = spots.get(p.id)!;
-        if (reload) a.place(x, z); else a.walkTo(x, z, 1.2);
-        if (!reload) a.dropBombs(); // Bomble: the nukes drop onto their phones as the question comes up
-      }
-      speak(g.question);
+      wearDebuffs(state, g);
+      // Bomble: the nukes drop onto their phones as the answers show there.
+      if (fresh) for (const p of state.players) if (g.debuffs[p.id]?.bomble) avatars.get(p.id)?.dropBombs();
     }
     // A little fiddle when someone locks in, so the room sees who's still thinking.
     for (const id of g.answered) {
@@ -243,8 +276,11 @@ function renderGame(state: RoomState, g: GameView) {
         if (!reload && !a.walking) a.play('Use_Item', IDLE);
       }
     }
-  } else if (key !== staged && (g.step === 'reveal' || reload)) {
+  } else if (key !== staged && (g.step === 'reveal' || (reload && g.step === 'tally'))) {
     arenas.setAnswers(g.answers);
+    // Time's up: the ice shatters and everyone's free to walk; the rest wears off.
+    for (const p of state.players) avatars.get(p.id)?.fx.shatterIce();
+    clearConditions(state);
     const spots = arenaSpots(state, g);
     for (const p of state.players) {
       const a = avatars.get(p.id)!;
@@ -263,24 +299,101 @@ function renderGame(state: RoomState, g: GameView) {
   staged = key;
 }
 
+// ---- the box toss (DESIGN.md, Debuffs: box delivery) ----
+// Each box falls in front of its thrower, then they're thrown one after another onto their targets' heads, where
+// they stack. When the last has landed, every stack pops at once and the conditions show. The timing comes from the
+// server's step clock, so it lines up with the phones.
+const LABEL: Record<Debuff, string> = { bomble: 'Bomble', gloop: 'Gloop', freeze: 'Freeze', nibblers: 'Nibblers' };
+const isCondition = (d: Debuff): d is Debuff & Condition => (CONDITIONS as string[]).includes(d);
+interface Flying { t: Throw; mesh: THREE.Mesh; ground: THREE.Vector3; dropAt: number; throwAt: number; thrown: boolean; landed: boolean }
+let toss: { start: number; items: Flying[]; held: Map<string, string[]>; popAt: number; popped: boolean } | undefined;
+
+function startToss(throws: Throw[], spots: Map<string, [number, number]>, stepStartedAt: number) {
+  endToss();
+  const perOwner = new Map<string, Throw[]>();
+  for (const t of throws) perOwner.set(t.from, [...(perOwner.get(t.from) ?? []), t]);
+  const items = throws.map((t, i) => {
+    const owner = avatars.get(t.from)!;
+    const size = owner.fx.boxSize;
+    const mine = perOwner.get(t.from)!, k = mine.indexOf(t);
+    const [x, z] = spots.get(t.from) ?? [0, WAIT_Z];
+    // In front of the owner, side by side when they have several.
+    const ground = new THREE.Vector3(x + (k - (mine.length - 1) / 2) * size * 1.15, size / 2, z + 0.75);
+    const mesh = boxMesh(LABEL[t.power], size);
+    mesh.position.set(ground.x, 9, ground.z);
+    mesh.rotation.y = (Math.random() - 0.5) * 0.6;
+    scene.add(mesh);
+    return { t, mesh, ground, dropAt: 0.15 + Math.random() * 0.5, throwAt: (BOX_LAND_MS + i * THROW_GAP_MS) / 1000, thrown: false, landed: false };
+  });
+  toss = { start: stepStartedAt, items, held: new Map(), popAt: (BOX_LAND_MS + throws.length * THROW_GAP_MS + THROW_FLIGHT_MS) / 1000, popped: false };
+}
+
+function endToss() {
+  if (!toss) return;
+  for (const f of toss.items) { f.mesh.removeFromParent(); f.mesh.geometry.dispose(); }
+  for (const id of toss.held.keys()) if (!toss.popped) avatars.get(id)?.setBoxes([]);
+  toss = undefined;
+}
+
+function updateToss() {
+  if (!toss) return;
+  const t = (Date.now() + clockOffset - toss.start) / 1000, fall = 0.55, flight = THROW_FLIGHT_MS / 1000;
+  for (const f of toss.items) {
+    if (f.landed) continue;
+    const from = avatars.get(f.t.from), to = avatars.get(f.t.to);
+    if (!from || !to) continue;
+    if (t < f.throwAt) {
+      // Falling out of the sky, a little bounce, then waiting on the floor.
+      const u = Math.min(1, Math.max(0, (t - f.dropAt) / fall));
+      const bounce = u >= 1 ? Math.max(0, Math.sin(Math.min(1, (t - f.dropAt - fall) / 0.25) * Math.PI)) * 0.15 : 0;
+      f.mesh.position.set(f.ground.x, THREE.MathUtils.lerp(9, f.ground.y, u * u) + bounce, f.ground.z);
+      if (!f.thrown && t > f.throwAt - 0.35) { f.thrown = true; from.play('Throw', IDLE); }
+      continue;
+    }
+    // Thrown: an arc onto the top of the target's stack (where it is now: they may still be walking).
+    const u = Math.min(1, (t - f.throwAt) / flight);
+    const end = to.root.position.clone().setY(to.fx.nextBoxY);
+    const start = f.ground.clone().setY(charHeight * 0.7);
+    const arc = 1.2 + start.distanceTo(end) * 0.25;
+    f.mesh.position.lerpVectors(start, end, u).setY(THREE.MathUtils.lerp(start.y, end.y, u) + 4 * u * (1 - u) * arc);
+    f.mesh.rotation.x = u * Math.PI * 2;
+    if (u >= 1) {
+      f.landed = true;
+      f.mesh.removeFromParent();
+      const labels = [...(toss.held.get(f.t.to) ?? []), LABEL[f.t.power]];
+      toss.held.set(f.t.to, labels);
+      to.setBoxes(labels, true);
+    }
+  }
+  if (!toss.popped && t >= toss.popAt) {
+    // The host's button: every stack pops at once.
+    toss.popped = true;
+    const contents = new Map<string, Condition[]>();
+    for (const f of toss.items) if (isCondition(f.t.power)) contents.set(f.t.to, [...(contents.get(f.t.to) ?? []), f.t.power]);
+    for (const id of toss.held.keys()) avatars.get(id)?.popBoxes(contents.get(id) ?? []);
+  }
+}
+
 // ---- scoreboard (side panel) ----
 const shownScore = new Map<string, number>();
 let countAnim = 0;
 /**
- * Debuffs on the characters (DESIGN.md, Power Plays). Freeze and Gloop show for the question they're on. Bomble's plane
- * circles from the moment it's given, drops its nuke as the question comes up, and leaves when that question ends.
- * Nibblers has no TV look yet.
+ * Debuffs on the characters (DESIGN.md, Power Plays), from the read step to time-up (the box pop puts them on in
+ * the toss). Nibblers has no TV look yet.
  */
-function wearDebuffs(state: RoomState, g: GameView | undefined) {
+function wearDebuffs(state: RoomState, g: GameView) {
   for (const p of state.players) {
     const a = avatars.get(p.id);
     if (!a) continue;
-    const on = g?.step === 'question' ? g.debuffs[p.id] ?? {} : {};
-    const next = g?.next[p.id] ?? {};
+    const on = g.debuffs[p.id] ?? {};
     a.setCondition('freeze', on.freeze ?? 0);
     a.setCondition('gloop', on.gloop ?? 0);
-    a.setCondition('bomble', Math.max(on.bomble ?? 0, next.bomble ?? 0));
+    a.setCondition('bomble', on.bomble ?? 0);
   }
+}
+
+function clearConditions(state: RoomState) {
+  for (const p of state.players) for (const c of ['freeze', 'gloop', 'bomble'] as const) avatars.get(p.id)?.setCondition(c, 0);
 }
 
 function renderScores(state: RoomState, g: GameView, countUp: boolean) {
@@ -374,6 +487,7 @@ function renderOver(state: RoomState, g: GameView) {
 
 // ---- render ----
 let current: RoomState | undefined;
+let firstRender = true;
 function render(state: RoomState) {
   current = state;
   document.body.dataset.phase = state.phase;
@@ -384,11 +498,13 @@ function render(state: RoomState) {
       staged = '';
       arenas.show(false);
       for (const a of avatars.values()) a.setAnswered(false);
-      wearDebuffs(state, undefined);
+      endToss();
+      clearConditions(state);
     }
     renderLobby(state);
-  } else if (state.phase === 'over' && state.game) { wearDebuffs(state, undefined); renderOver(state, state.game); }
+  } else if (state.phase === 'over' && state.game) { endToss(); clearConditions(state); renderOver(state, state.game); }
   else if (state.game) renderGame(state, state.game);
+  firstRender = false;
   frame();
 }
 
@@ -417,6 +533,7 @@ const bar = $('qtimer');
 renderer.setAnimationLoop(time => {
   timer.update(time);
   const dt = Math.min(timer.getDelta(), 0.05);
+  updateToss();
   for (const a of avatars.values()) a.update(dt);
   arenas.update();
   camera.position.lerp(camTarget, Math.min(1, dt * 2));

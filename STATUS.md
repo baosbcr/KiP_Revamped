@@ -51,6 +51,16 @@ once a player gets it. A bomb's timeout is 2 s, my stand-in until the game sets 
 whole player in white smoke, swaps the boxes for their conditions inside it, and fades to reveal them (about 2 s). Try them at **`/fx.html`** (dev only). Not wired into the game yet, since
 boxes don't exist in the game yet. Open: nameplates sit over the boxes; Nibblers (Quaternius rat, to wire in) and Trade Offer have no look yet.
 
+**Question flow and box toss (2026-12-16):** each question is now boxes → read → answer → reveal → tally (DESIGN.md,
+Question stage). The TV tosses the boxes in a close-up, pops them, shows the players and the question while they read
+and answer (no trays), and pans out to the 2×2 trays at time-up, where frozen players' ice shatters. The phone shows
+"Look at the TV" during the toss, reveal and tally (no right/wrong), only the question while it's read, then the answers
+with their debuffs already on. Until the pick screen exists, every player throws one random debuff at an opponent each
+question; **`/dev/powers?random=0`** turns that off for games started after (on by default in dev). Gloop now clears a
+coat per pass without lifting the finger. Bomble's dogs bark on the phone from the pop to the drop only. Played through
+with a bot and a real phone over USB tethering. Open: name tags sit over held boxes; Nibblers has no TV look; with
+USB tethering on, the TV's join address switches to the USB one, which Wi-Fi guests can't reach.
+
 ## Next
 1. Playtest the loop on real phones, then tune timings and the camera.
 2. Next milestone: the topic wheel (votes + wheel powers), so players pick categories.

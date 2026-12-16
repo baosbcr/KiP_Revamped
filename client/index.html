@@ -86,6 +86,13 @@
   .answers.locked button:not(.mine) { opacity: 0.5; }
   .answers button.mine { box-shadow: 0 0 0 5px #d9a400, 0 0 0 7px #f3d36b, 0 0 0 12px var(--room-ink), 0 6px 12px #00000033; }
   .answers.revealed button:not(.right) { opacity: 0.35; }
+  /* What the phone shows at each step (data-step on #playing): only the question while it's read (no answers yet),
+     and "Look at the TV" while nothing happens on the phone (the box toss, the reveal, the tally). */
+  #lookTv { display: none; margin: auto; font-size: 32px; font-weight: 800; text-align: center; }
+  #playing[data-step="read"] .answers, #playing[data-step="read"] .verdict { display: none; }
+  #playing[data-step="read"] #qtext { margin: auto 0; font-size: 30px; text-align: center; padding: 0 24px; }
+  #playing:is([data-step="boxes"], [data-step="reveal"], [data-step="tally"]) :is(#qtext, .answers, .verdict, .timer) { display: none; }
+  #playing:is([data-step="boxes"], [data-step="reveal"], [data-step="tally"]) #lookTv { display: block; }
   .answers.revealed button.right { opacity: 1; }
   .game-low { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px; font-weight: 700; padding: 0 6px; }
   .game-low .error { min-height: 0; }
@@ -146,6 +153,7 @@
     <div class="timer"><div id="timerBar"></div></div>
     <p id="qtext"></p>
     <div class="answers" id="answers"></div>
+    <p id="lookTv">Look at the TV 📺</p>
     <div class="game-low">
       <div class="card verdict" id="verdict"></div>
       <p class="error" id="playError"></p>

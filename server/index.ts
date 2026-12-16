@@ -79,6 +79,14 @@ if (!isProd) app.get('/dev/debuff', (req, res) => {
   res.json({ room: room.code, question: g.index + 1, step: g.step, now: named(g.debuffs), next: named(g.next) });
 });
 
+// Random Power Plays each question (dev only, on by default there): GET /dev/powers?random=0 turns them off for
+// games started after, random=1 back on. Plain GET reads it.
+rooms.randomPowers = !isProd;
+if (!isProd) app.get('/dev/powers', (req, res) => {
+  if (req.query.random === '0' || req.query.random === '1') rooms.randomPowers = req.query.random === '1';
+  res.set('Cache-Control', 'no-store').json({ random: rooms.randomPowers });
+});
+
 // Sensor check for any phone browser (dev only): open /dev/sensors on the phone over https, read what it sent
 // with GET /dev/sensors/last on the PC.
 const sensorReports: unknown[] = [];

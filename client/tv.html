@@ -61,6 +61,8 @@
   .qtimer { height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; }
   #qtimer { height: 100%; background: var(--accent); transform-origin: left; }
   #qbox.done .qtimer { opacity: 0.3; }
+  /* The box toss is a close-up on the players only: no question yet. */
+  [data-phase=playing][data-step=boxes] #qbox { display: none; }
 
   /* ---- answer arenas: labels hang under each panel ---- */
   .arena-label { background: var(--a); color: #fff; font-weight: 800; font-size: clamp(15px, 1.4vw, 22px);

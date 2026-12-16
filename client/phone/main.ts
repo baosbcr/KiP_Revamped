@@ -6,7 +6,10 @@ import { gloopScreen } from './gloop.ts';
 import { freezeScreen } from './freeze.ts';
 import { nibblersScreen } from './nibblers.ts';
 import type { BombleScreen } from './bomble.ts';
-import { ANSWER_MS, ARENAS, PLAYER_COLORS, type Debuffs, type GameView, type RoomState } from '../../shared/protocol.ts';
+import {
+  ANSWER_MS, ARENAS, BOX_LAND_MS, PLAYER_COLORS, POP_APPLY_MS, THROW_FLIGHT_MS, THROW_GAP_MS,
+  type Debuffs, type GameView, type RoomState,
+} from '../../shared/protocol.ts';
 
 interface Seat { code: string; token: string; name: string }
 
@@ -193,26 +196,21 @@ function renderGame(state: RoomState, g: GameView) {
   const id = me!.id;
   if (state.phase === 'over') return renderOver(state, g);
 
-  if (shown !== g.index) { buildAnswers(g); $('playError').textContent = ''; }
-  void wearDebuffs(g, g.debuffs[id] ?? {}, g.next[id] ?? {});
+  // The step decides what shows (index.html): set it first, so the answer cards are laid out before the debuffs
+  // cover them. The answers arrive with the question step and go on in the same frame as their debuffs, so they're
+  // never seen bare.
+  $('playing').dataset.step = g.step;
+  if (shown !== g.index) $('playError').textContent = '';
+  if (g.step === 'question' && shown !== g.index) buildAnswers(g);
+  void wearDebuffs(g, g.debuffs[id] ?? {});
   $('qnum').textContent = `Question ${g.index + 1} of ${g.total}`;
   $('qcat').textContent = g.category;
   $('qtext').textContent = g.question;
   paintAnswers(g);
 
-  const verdict = $('verdict');
+  // No result on the phone (DESIGN.md): the TV reveals it.
   const mine = myChoice.index === g.index ? myChoice.choice : null;
-  if (g.step === 'question') {
-    verdict.className = 'card verdict';
-    verdict.textContent = mine !== null ? 'Locked in. Watch the TV!' : '';
-  } else {
-    const gained = g.gained?.[id] ?? 0;
-    const right = g.choices?.[id] === g.correct;
-    verdict.className = `card verdict ${right ? 'good' : 'bad'}`;
-    verdict.textContent = right ? `Correct! +${fmt(gained)}`
-      : g.choices?.[id] == null ? `Too slow! It was ${ARENAS[g.correct!].shape} ${g.answers[g.correct!]}`
-      : `Wrong! It was ${ARENAS[g.correct!].shape} ${g.answers[g.correct!]}`;
-  }
+  $('verdict').textContent = g.step === 'question' && mine !== null ? 'Locked in. Watch the TV!' : '';
   const score = g.scores[id] ?? 0;
   $('myScore').textContent = `${fmt(score)} points · ${ordinal(rankOf(g.scores, id))} of ${Object.keys(g.scores).length}`;
 }
@@ -243,7 +241,8 @@ let bombsLoading: Promise<BombleScreen> | undefined;
 const BOMB_TIMEOUT_S = 2; // my stand-in (the lab's); the game's real one is still to be set
 let timedOut = 0;
 let worn = -1; // the question the debuffs were put on for
-let barking = 0; // Bomble stacks barking between questions
+let dropped = -1; // the question Bomble's bombs dropped for
+let barking = 0; // Bomble stacks barking during the box toss
 function loadBombs() {
   return (bombsLoading ??= import('./bomble.ts').then(m => (bombs = m.bombleScreen({
     timeout: BOMB_TIMEOUT_S,
@@ -251,10 +250,37 @@ function loadBombs() {
   }))));
 }
 
-async function wearDebuffs(g: GameView, on: Debuffs, next: Debuffs) {
-  if (g.step === 'question' && worn !== g.index) {
-    worn = g.index;
+// Bomble's dogs are heard only while the TV shows them carrying their nukes (João, 2026-12-16): from the box pop until
+// the drop, which comes with the answers. Read: just the question. Question: the answers show with the bites, ice
+// and goo already on, and the bombs land. Reveal and tally: everything comes off, silent.
+let barkTimer: ReturnType<typeof setTimeout> | undefined;
+async function wearDebuffs(g: GameView, on: Debuffs) {
+  const step = g.step, dogs = on.bomble ?? 0;
+  if ((step === 'boxes' || step === 'read') && dogs && !barking && barkTimer === undefined) {
+    // The dogs bark from when their box pops on the TV (right away on a reload into the read).
+    const popAt = g.stepStartedAt + BOX_LAND_MS + g.throws.length * THROW_GAP_MS + THROW_FLIGHT_MS + POP_APPLY_MS;
+    const wait = step === 'boxes' ? Math.max(0, popAt - (Date.now() + clockOffset)) : 0;
+    const index = g.index;
+    loadBombs();
+    barkTimer = setTimeout(async () => {
+      barkTimer = undefined;
+      const b = await loadBombs();
+      if (current?.index !== index || (current.step !== 'boxes' && current.step !== 'read')) return;
+      barking = dogs;
+      b.set(dogs);
+    }, wait);
+  }
+  if (step === 'question' && dogs && dropped !== g.index) {
+    dropped = g.index;
+    clearTimeout(barkTimer); barkTimer = undefined;
     barking = 0;
+    const b = await loadBombs();
+    if (current?.index !== g.index || current.step !== 'question') return; // moved on while three.js loaded
+    b.set(dogs);
+    if (myChoice.index === g.index) b.calm(); else b.drop();
+  }
+  if (step === 'question' && worn !== g.index) {
+    worn = g.index;
     const answered = myChoice.index === g.index;
     nibblers.set(on.nibblers ?? 0);
     nibblers.cover();
@@ -262,25 +288,15 @@ async function wearDebuffs(g: GameView, on: Debuffs, next: Debuffs) {
     freeze.cover();
     gloop.set(answered ? 0 : on.gloop ?? 0);
     gloop.cover();
-    if (on.bomble) {
-      const b = await loadBombs();
-      if (worn !== g.index || current?.step !== 'question') return; // it moved on while three.js loaded
-      b.set(on.bomble);
-      if (answered) b.calm(); else b.drop();
-    } else bombs?.set(0);
-  } else if (g.step !== 'question') {
-    if (worn === g.index) liftDebuffs();
-    // Bomble given for the next question: its dogs bark here between questions.
-    const want = next.bomble ?? 0;
-    if (want === barking) return;
-    barking = want;
-    if (want) (await loadBombs()).set(want);
-    else bombs?.set(0);
   }
+  if ((step === 'reveal' || step === 'tally') && (worn === g.index || dropped === g.index || barking)) liftDebuffs();
 }
 
 function liftDebuffs() {
-  worn = -1;
+  worn = dropped = -1;
+  barking = 0;
+  clearTimeout(barkTimer); barkTimer = undefined;
+  bombs?.set(0); // no dogs left: silent (stop alone would start them barking again)
   bombs?.stop();
   gloop.clear();
   freeze.clear();

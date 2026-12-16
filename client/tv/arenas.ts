@@ -1,19 +1,24 @@
-// The four answer arenas: framed panels on the floor, in front of the waiting line. Players walk into the one
-// they picked when time is up, and the right one lights up.
+// The four answer arenas: framed panels on the floor in a 2×2 grid, like KiP (and like the phone's buttons: ▲ ◆ at
+// the back, ● ■ in front), in front of the landing strip where players wait. Players walk into the one they picked
+// when time is up, and the right one lights up.
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { ARENAS } from '../../shared/protocol.ts';
 
 export const ARENA_W = 3.4;
 export const ARENA_D = 2.8;
-const PITCH = ARENA_W + 0.45;
-/** Arena centres sit in front of (closer to the camera than) the waiting line. */
-export const ARENA_Z = 1.7;
-export const WAIT_Z = -1.5;
-/** How wide the whole stage is, for the camera to frame. */
-export const STAGE_WIDTH = PITCH * 3 + ARENA_W;
+const PITCH_X = ARENA_W + 0.5;
+const PITCH_Z = ARENA_D + 0.8;
+/** The middle of the grid. It sits in front of (closer to the camera than) the landing strip. */
+export const ARENA_Z = 1.4;
+/** The landing strip, behind the grid, where players wait. */
+export const WAIT_Z = -2.6;
+/** How wide and deep the whole stage is (grid and landing strip), for the camera to frame. */
+export const STAGE_WIDTH = 11;
+export const STAGE_FRONT = ARENA_Z + PITCH_Z / 2 + ARENA_D / 2;
 
-const arenaX = (i: number) => (i - 1.5) * PITCH;
+const arenaX = (i: number) => ((i % 2) - 0.5) * PITCH_X;
+const arenaZ = (i: number) => ARENA_Z + (Math.floor(i / 2) - 0.5) * PITCH_Z;
 const GREY = new THREE.Color(0x9a958c);
 
 interface Arena {
@@ -34,7 +39,7 @@ export class ArenaStage {
   constructor(scene: THREE.Scene) {
     ARENAS.forEach((a, i) => {
       const group = new THREE.Group();
-      group.position.set(arenaX(i), 0, ARENA_Z);
+      group.position.set(arenaX(i), 0, arenaZ(i));
       const base = new THREE.Color(a.color);
       const floor = new THREE.MeshStandardMaterial({ color: base.clone().lerp(new THREE.Color(0xffffff), 0.55), roughness: 0.9 });
       const rails = new THREE.MeshStandardMaterial({ color: base, roughness: 0.6 });
@@ -100,7 +105,8 @@ export class ArenaStage {
     });
     if (correct !== null) {
       this.spot.position.x = this.spot.target.position.x = arenaX(correct);
-      this.spot.target.position.z = ARENA_Z;
+      this.spot.target.position.z = arenaZ(correct);
+      this.spot.position.z = arenaZ(correct) + 2;
     }
   }
 
@@ -109,7 +115,7 @@ export class ArenaStage {
     const row = Math.floor(k / 3);
     const inRow = Math.min(3, m - row * 3);
     const col = k % 3;
-    return [arenaX(i) + (col - (inRow - 1) / 2) * 1.0, ARENA_Z + 0.75 - row * 0.85];
+    return [arenaX(i) + (col - (inRow - 1) / 2) * 1.0, arenaZ(i) + 0.75 - row * 0.85];
   }
 
   update() {

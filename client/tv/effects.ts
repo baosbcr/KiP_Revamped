@@ -9,6 +9,7 @@
 //  - bone tweaks after the animation mixer take the box pose: crouch, and both hands on the bottom box (IK).
 import * as THREE from 'three';
 import { engine, type Engine } from '../bomble-sounds.ts';
+import { POP_APPLY_MS } from '../../shared/protocol.ts';
 import { buildBomber, DOG_NOSE, type DogPlane } from '../bomber.ts';
 
 export type Condition = 'freeze' | 'gloop' | 'dizzy' | 'shak' | 'sike' | 'bomble';
@@ -162,6 +163,15 @@ function boxFace(label: string) {
   return tex;
 }
 
+/** A loose Power Play box (one being thrown), `size` on a side, with the same faces the held ones get. */
+export function boxMesh(label: string, size: number) {
+  const side = new THREE.MeshStandardMaterial({ map: boxFace(label), roughness: 0.9 });
+  const plain = new THREE.MeshStandardMaterial({ map: boxFace(''), roughness: 0.9 });
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(size, size, size), [side, side, plain, plain, side, side]);
+  mesh.castShadow = true;
+  return mesh;
+}
+
 function star(size: number) {
   const s = new THREE.Shape();
   for (let i = 0; i < 10; i++) {
@@ -214,7 +224,7 @@ function smokeTexture() {
 type Puff = { sprite: THREE.Sprite; age: number; grow: number; size: number; vel: THREE.Vector3; fadeAt: number };
 
 /** The pop's timeline, in seconds from the button press. */
-const POP = { stackCloud: 0, bodyCloud: [0.18, 0.5], boxesGone: 0.3, apply: 0.7, fade: 1.05, fadeTime: 0.7 };
+const POP = { stackCloud: 0, bodyCloud: [0.18, 0.5], boxesGone: 0.3, apply: POP_APPLY_MS / 1000, fade: 1.05, fadeTime: 0.7 };
 
 // ---- the effects on one character ----
 
@@ -259,8 +269,9 @@ export class CharacterFx {
   private headWidth: number;
   private headBone?: THREE.Object3D;
   private headAbove: number; // from the head bone up to the top of the head
+  private shards: { mesh: THREE.Mesh; vel: THREE.Vector3; spin: THREE.Vector3; age: number }[] = [];
 
-  constructor(private model: THREE.Object3D, private body: THREE.Group, root: THREE.Group) {
+  constructor(private model: THREE.Object3D, private body: THREE.Group, private root: THREE.Group) {
     // Measure the skinned, visible parts only (hidden gear and bind-pose bounds make the plain box far too big).
     model.updateMatrixWorld(true);
     const box = new THREE.Box3(), headBox = new THREE.Box3();
@@ -318,7 +329,7 @@ export class CharacterFx {
   get conditions() { return new Map(this.stacks); }
 
   /** The boxes they're holding, bottom first. Labels show on the faces ("?" while unopened). */
-  setBoxes(labels: string[]) {
+  setBoxes(labels: string[], thrown = false) {
     while (this.held.length > labels.length) {
       const top = this.held.pop()!;
       this.stack.remove(top.mesh);
@@ -330,7 +341,8 @@ export class CharacterFx {
         const s = this.boxSize;
         const mesh = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), []);
         mesh.castShadow = true;
-        held = { mesh, drop: 0, yaw: (Math.random() - 0.5) * 0.5, dx: (Math.random() - 0.5) * 0.06 * this.h, label: '' };
+        // A thrown box arrives where it belongs (it only settles); otherwise it drops in from above.
+        held = { mesh, drop: thrown ? 0.8 : 0, yaw: (Math.random() - 0.5) * 0.5, dx: (Math.random() - 0.5) * 0.06 * this.h, label: '' };
         if (i === 0) { held.yaw *= 0.2; held.dx = 0; }
         this.held.push(held);
         this.stack.add(mesh);
@@ -346,6 +358,51 @@ export class CharacterFx {
   }
 
   get boxes() { return this.held.length; }
+
+  /** Body-space height where the next box lands: on top of the stack, or on the head. */
+  get nextBoxY() { return this.held.length ? this.stackTop + this.boxSize * 0.5 : this.headTop + this.boxSize * 0.45; }
+
+  /**
+   * Time-up for the frozen (João, 2026-12-16): the block breaks into chunks that fly off, tumble and fade, and the
+   * player is free at once, ready to walk. The chunks stay where the block was.
+   */
+  shatterIce() {
+    if (!this.ice.visible) { this.set('freeze', 0); return; }
+    const scene = this.root.parent;
+    this.set('freeze', 0);
+    this.weight.set('freeze', 0);
+    this.ice.visible = false;
+    if (!scene) return;
+    const h = this.h, w = Math.max(this.size.x, this.size.z) * 1.08, ih = this.headTop * 1.06;
+    const mat = new THREE.MeshStandardMaterial({ color: 0xd8f1ff, roughness: 0.15, transparent: true, opacity: 0.85 });
+    for (let i = 0; i < 18; i++) {
+      const k = (0.12 + Math.random() * 0.14) * w;
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(k, k * (0.6 + Math.random()), k * (0.5 + Math.random() * 0.6)), mat);
+      const local = new THREE.Vector3((Math.random() - 0.5) * w, Math.random() * ih, (Math.random() - 0.5) * w * 0.85);
+      mesh.position.copy(this.root.localToWorld(local.clone()));
+      mesh.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+      mesh.castShadow = true;
+      scene.add(mesh);
+      const out = new THREE.Vector3(local.x, 0, local.z).normalize().multiplyScalar((1.2 + Math.random() * 1.6) * h);
+      this.shards.push({ mesh, vel: out.setY((0.8 + Math.random() * 1.4) * h), spin: new THREE.Vector3().randomDirection().multiplyScalar(6), age: 0 });
+    }
+  }
+
+  private updateShards(dt: number) {
+    this.shards = this.shards.filter(sh => {
+      sh.age += dt;
+      sh.vel.y -= 5 * this.h * dt;
+      sh.mesh.position.addScaledVector(sh.vel, dt);
+      if (sh.mesh.position.y < 0.05) { sh.mesh.position.y = 0.05; sh.vel.multiplyScalar(0.4); sh.vel.y = Math.abs(sh.vel.y) * 0.3; }
+      sh.mesh.rotation.x += sh.spin.x * dt; sh.mesh.rotation.y += sh.spin.y * dt; sh.mesh.rotation.z += sh.spin.z * dt;
+      const fade = Math.max(0, (sh.age - 0.7) / 0.5);
+      sh.mesh.scale.setScalar(1 - fade);
+      if (fade < 1) return true;
+      sh.mesh.removeFromParent();
+      sh.mesh.geometry.dispose();
+      return false;
+    });
+  }
 
   /**
    * The host's button. White smoke bursts out of the box stack, rolls down until the whole player is covered, and
@@ -422,7 +479,7 @@ export class CharacterFx {
   }
 
   /** A little narrower than the big chibi head, so the face stays in view under it. */
-  private get boxSize() { return this.headWidth * 0.9; }
+  get boxSize() { return this.headWidth * 0.9; }
 
   private level(c: Condition) { return this.weight.get(c)!; }
 
@@ -441,6 +498,7 @@ export class CharacterFx {
     this.saved = [];
 
     this.updatePop(dt);
+    this.updateShards(dt);
 
     // Freeze: the ice block falls onto them from above, and the pose stops dead (eases back in when it thaws).
     const freeze = this.level('freeze');
@@ -566,7 +624,10 @@ export class CharacterFx {
       pg.visible = b.state !== 'off';
       if (b.fall) this.updateFall(b, dt, top);
       if (!pg.visible) { b.engine?.stop(); b.engine = undefined; return; }
+      // Full volume while it carries its nuke or the nuke is falling; once the bomb is on the phone the plane keeps
+      // flying about, quieter (João, 2026-12-16: the phone goes silent, the TV only turns it down).
       b.engine ??= engine();
+      const loud = b.bomb.parent === b.plane.group || b.fall ? 1 : 0.3;
       b.age += dt;
       if (on) b.phase += (((i * Math.PI * 2) / n) - b.phase) * Math.min(1, dt * 2); // spread out evenly round the circle
 
@@ -589,7 +650,7 @@ export class CharacterFx {
 
       // Sound: the propeller climbs in pitch as it dives and drops as it climbs, louder on the near side of the circle.
       const pan = (atX + pg.position.x) / 6, dive = -Math.cos(2 * a); // 1 = diving hardest
-      b.engine.set((1 + 0.12 * dive * out) * (1 + 0.4 * away) * (0.97 + 0.03 * i), 0.05 * (1 + 0.5 * Math.sin(a)) * (0.3 + 0.7 * out) * (1 - away), pan);
+      b.engine.set((1 + 0.12 * dive * out) * (1 + 0.4 * away) * (0.97 + 0.03 * i), 0.05 * loud * (1 + 0.5 * Math.sin(a)) * (0.3 + 0.7 * out) * (1 - away), pan);
     });
   }
 

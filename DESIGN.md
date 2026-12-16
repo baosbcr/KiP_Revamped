@@ -104,9 +104,19 @@ thrown and exploded → question → reveal] × N
 - **Layout and flow, approved 2026-12-05** (from the stage-3 storyboard):
   - Players land on a **landing strip at the back** and walk onto their tray at time-up, towards the camera, so faces
     stay visible and nobody can copy.
-  - Boxes happen on the landing strip, in close-up, before the question; the camera then pans out. The debuffs' visible
-    outcomes on the characters stay visible all through the question.
-  - **Answers appear with the question**, not before: the trays stay blank during the boxes, so nobody reads ahead.
+  - Boxes happen on the landing strip, in close-up, before the question. The debuffs' visible outcomes on the
+    characters stay visible all through the question.
+  - **Each question runs: boxes → read → answer → reveal → tally** (João, 2026-12-16, replacing "answers appear with
+    the question"). **Boxes**: the close-up toss, only when someone has Power Plays coming. **Read**: the camera
+    pulls back to the players and the question; no answers anywhere (no trays on the TV, only the question on the
+    phone), 3 s plus 0.2 s a word, at most 7 s. **Answer**: the answers show **on the phones only**, with that
+    player's debuffs already on them in the same frame, and the timer starts. **The TV keeps to the players and the
+    question while people answer**: showing the trays would give the tiles away. **At time-up** the camera pans out
+    to the trays and everyone walks onto theirs.
+  - **The trays are a 2×2 grid like KiP's**, in the phone's order (▲ ◆ at the back, ● ■ in front), with the landing
+    strip behind them.
+  - **The phone says "Look at the TV"** whenever nothing happens on it: the box toss, the reveal and the tally
+    (2026-12-16). It shows no result (above).
   - **Scores live in a bottom strip of face chips**, so the whole screen is the stage. A side panel is the fallback if
     8 chips crowd the bottom.
   - **The timer is an object** on the back wall (e.g. an hourglass), not a UI bar.
@@ -259,12 +269,19 @@ calls for attention: barks, whistles, stings and the like go to the affected pla
 going on at once (host, music, the question, every player's debuffs), so it mustn't crowd up. Every debuff follows this.
 Happens on the question stage's landing strip, right after everyone lands, **in a close-up on the players only**: the
 trays and the question aren't in view, which leaves the whole screen for the chaos. Once everything has been delivered
-and exploded, **the camera pans out** to reveal the trays, and the question starts (2026-12-05).
+and exploded, the camera pulls back to the players and the question (the read step; the trays only come at time-up,
+above).
 - **Boxes are big (at least head-sized) and heavy.** The target holds them up and has to balance them; the face stays
   visible below the stack.
 0. **Picking happens after the players jump into the portal** (2026-12-05). While they're in transit, a
    **"pick your Power Plays" screen** shows up for a short time, like KiP's Power Play menu, and players choose on their
    phones. It goes away when they land.
+   **Until that screen exists** (João, 2026-12-16): every player throws **one random power at a random target** each
+   question: a debuff at an opponent; buffs, once built, on themselves; a bet on anyone, themselves included. Debuffs
+   given from the PC (`/dev/debuff`) come as boxes from a random other player. In the game now: each box falls in front
+   of its thrower, they're thrown one after another 0.8 s apart onto the targets' heads, then every stack pops at
+   once. The box front reads the debuff's name, standing in for the meme art. The catapult button (step 3) isn't in
+   yet: a player holding boxes still throws.
 1. **Boxes drop out of the portal, after the players** (2026-12-05): the boxes come down after everyone has landed.
    **Each box lands in front of its owner** (2026-12-05). Gag: sometimes it lands on top of them. **The box front shows meme art that identifies the debuff**,
    so before the explosion you can read your own stack and see what's coming.
@@ -289,7 +306,8 @@ and exploded, **the camera pans out** to reveal the trays, and the question star
      one stack, then 2 more per stack (3, 5, 7, 9).
    - **Phone debuffs stack in layers** (João, 2026-12-13), bottom up: the cards (with **Nibblers'** bites), **Freeze's ice**, **Gloop's goo**,
      **Bomble's bombs** on top of all. With Gloop and Freeze together you rub the goo off first (90% of the card),
-     then your taps reach the ice. A swipe wipes one coat at a time. **Once you've answered, the bombs go**: nothing
+     then your taps reach the ice. **Each pass takes off one coat** (João, 2026-12-16): going back over a cleared spot
+     takes the next coat, finger still down; no need to lift. **Once you've answered, the bombs go**: nothing
      left to guard (the barks and hum still wait for the question's end).
    - **A debuff lasts one question** (João, 2026-12-13): given between questions (or during one), it lands on the
      player's next question and comes off when that question ends. Bomble's plane shows on the TV, and its dogs bark
@@ -320,10 +338,14 @@ and exploded, **the camera pans out** to reveal the trays, and the question star
      nuke at three-quarters of the screen's resolution, smoothed. Landscape, like every phone screen. When it goes
      into the real phone flow, load it (and three.js) only when a player gets Bomble.
      With more than one plane on a player, each gets its own colour (pink, then blue, yellow, green, purple).
-     **The drop** (decided 2026-12-07): at the move to the question, every plane climbs for 0.6 s to a height still
+     **The drop** (decided 2026-12-07; since 2026-12-16 as the answers show on the phones, not before the read):
+     every plane climbs for 0.6 s to a height still
      well in view, lets go of its nuke at the top, and the nuke falls tipping nose-down and shrinks away into the
-     player, about 0.75 s, which is when the bombs land on their phone screen. It's all over in about 1.4 s, before
-     anyone's reading the question. The planes then settle back down and keep circling, lighter. (`dropBombs`; the
+     player, about 0.75 s, which is when the bombs land on their phone screen. It's all over in about 1.4 s. The planes
+     then settle back down and keep circling, lighter, through the walk to the trays.
+     **The dogs are heard only while the TV shows them carrying their nukes** (João, 2026-12-16): on the phone, the
+     barks and hum start when the box pops and stop at the drop, and nothing after (the question's end stays silent).
+     On the TV the propellers turn down to about a third after the drop. (`dropBombs`; the
      question box covers the top of the TV picture, so check the climb height once Bomble is in the game.)
      **Sounds** (`client/bomble-sounds.ts`), all CC0 from Freesound, in `client/public/sounds/` (Freesound's HQ
      previews). **The TV plays only the propellers; the barks and the whistle are on the phone**, so the TV doesn't
@@ -332,7 +354,7 @@ and exploded, **the camera pans out** to reveal the trays, and the question star
        ([741363](https://freesound.org/people/Mish7913/sounds/741363/)). On the TV, one quiet loop per plane, higher
        as it dives, lower as it climbs, louder on the near side of the circle. On the phone, one loop per Bomble the
        player has, stacked, each a little off the others' pitch, **only while the dogs
-       bark** (before the question): it fades out as the bombs fall.
+       bark** (from the pop to the drop): it fades out as the bombs fall.
      - **Barks** (phone), derpy and happy, a bit quieter than the hum's peaks: "Small Dog Barking and Sneezing" by
        bowlingballout ([678970](https://freesound.org/people/bowlingballout/sounds/678970/)) and "Small dog bark" by
        giddster ([484297](https://freesound.org/people/giddster/sounds/484297/)). **One dog, one voice**: each dog

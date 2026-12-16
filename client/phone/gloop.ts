@@ -1,7 +1,8 @@
 // Gloop on the phone (DESIGN.md, Gloop): flat green goo covers every answer card as the question shows, even at one
-// stack. Rub it off with a finger to read the answers. Each stack is one more coat, a shade deeper, and a rub takes
-// off the top coat first. You don't have to wipe a card clean to answer it: a touch that moves is a rub, and a short
-// touch that stays put picks the card under it once 90% of that card is wiped clean (no blind picks). Rubbing is silent (João, 2026-12-13).
+// stack. Rub it off with a finger to read the answers. Each stack is one more coat, a shade deeper, and each pass of
+// the finger takes off the top coat where it goes (back and forth works, no need to lift). A touch that moves is a rub;
+// a short touch that stays put picks the card under it once 90% of that card is wiped clean (no blind picks).
+// Rubbing is silent (João, 2026-12-13).
 
 const COAT = [['#6ddc72', '#57cc61'], ['#4fc45a', '#3fb14b'], ['#38a845', '#2d933a'], ['#2c9139', '#227a2d']];
 const TAP = 10; // CSS px a touch may move and still be a tap
@@ -81,27 +82,41 @@ export function gloopScreen(cards: () => HTMLElement[]): GloopScreen {
     for (const l of layers) cx.drawImage(l, 0, 0);
   }
 
-  // Per finger: its last point (so a swipe is one band, and two fingers never join up) and the coat it's wiping.
+  // Per finger: its last point, so a swipe is one band and two fingers never join up.
   const lastAt = new Map<number, { x: number; y: number }>();
-  const coatOf = new Map<number, HTMLCanvasElement>();
-  /** Wipes the coat under the finger along the path from its last point, so a swipe leaves one smooth band. */
+  /**
+   * Wipes along the path from the finger's last point. It counts passes, not touches (João, 2026-12-16): every spot
+   * the brush newly enters loses its top coat, so a swipe takes one coat off, and coming back over a cleared spot,
+   * finger still down, takes the next. A spot the brush was already on (the disk at the last point) is the same
+   * pass and loses nothing more.
+   */
   function rub(x: number, y: number, finger: number) {
-    const X = x * dpr, Y = y * dpr, from = lastAt.get(finger) ?? { x: X, y: Y };
+    const X = x * dpr, Y = y * dpr, r = BRUSH * Math.min(innerWidth, innerHeight) * dpr, from = lastAt.get(finger);
+    if (from && Math.hypot(X - from.x, Y - from.y) < r * 0.15) return; // wait for a real step
     lastAt.set(finger, { x: X, y: Y });
-    // The top coat with goo here, but never a deeper one than this swipe is already on: inside the patch it just
-    // cleared, the finger would otherwise find the next coat down and go through every coat in one pass.
-    const here = [...layers].reverse().find(l => l.getContext('2d')!.getImageData(X | 0, Y | 0, 1, 1).data[3] > 20);
-    const was = coatOf.get(finger);
-    const top = !here ? was : !was ? here : layers.indexOf(here) >= layers.indexOf(was) ? here : was;
-    if (!top) return;
-    coatOf.set(finger, top);
-    const g = top.getContext('2d')!;
-    g.globalCompositeOperation = 'destination-out';
-    g.strokeStyle = g.fillStyle = '#000';
-    g.lineCap = g.lineJoin = 'round';
-    g.lineWidth = 2 * BRUSH * Math.min(innerWidth, innerHeight) * dpr;
-    g.beginPath(); g.moveTo(from.x, from.y); g.lineTo(X, Y); g.stroke();
-    g.globalCompositeOperation = 'source-over';
+    const ax = from?.x ?? X, ay = from?.y ?? Y;
+    const x0 = Math.max(0, Math.floor(Math.min(ax, X) - r)), y0 = Math.max(0, Math.floor(Math.min(ay, Y) - r));
+    const w = Math.min(canvas.width, Math.ceil(Math.max(ax, X) + r)) - x0, h = Math.min(canvas.height, Math.ceil(Math.max(ay, Y) + r)) - y0;
+    if (w <= 0 || h <= 0) return;
+    const data = layers.map(l => l.getContext('2d')!.getImageData(x0, y0, w, h));
+    const dirty = layers.map(() => false);
+    const dx = X - ax, dy = Y - ay, len2 = dx * dx + dy * dy, r2 = r * r;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const px = x0 + i + 0.5, py = y0 + j + 0.5;
+      if (from && (px - ax) ** 2 + (py - ay) ** 2 <= r2) continue; // the brush was already here: same pass
+      const t = len2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2)) : 0;
+      const qx = px - ax - t * dx, qy = py - ay - t * dy;
+      if (qx * qx + qy * qy > r2) continue;
+      const o = (j * w + i) * 4 + 3;
+      // The top coat with goo here goes (the last layer is the top). Faint edge wisps above it go with it.
+      for (let k = layers.length - 1; k >= 0; k--) {
+        const a = data[k].data[o];
+        if (!a) continue;
+        data[k].data[o] = 0; dirty[k] = true;
+        if (a > 20) break;
+      }
+    }
+    dirty.forEach((d, k) => d && layers[k].getContext('2d')!.putImageData(data[k], x0, y0));
     paint();
   }
 
@@ -121,7 +136,7 @@ export function gloopScreen(cards: () => HTMLElement[]): GloopScreen {
   // Every finger is its own touch: where it went down, and whether it has moved. A second finger never borrows the
   // first one's point (that drew a band between them).
   const downs = new Map<number, { x: number; y: number; moved: boolean }>();
-  const lift = (id: number) => { downs.delete(id); lastAt.delete(id); coatOf.delete(id); };
+  const lift = (id: number) => { downs.delete(id); lastAt.delete(id); };
   canvas.addEventListener('pointerdown', e => {
     downs.set(e.pointerId, { x: e.clientX, y: e.clientY, moved: false });
     lastAt.delete(e.pointerId);

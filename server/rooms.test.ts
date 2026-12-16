@@ -156,7 +156,13 @@ function started(questions: Question[]) {
   lockIn(rooms, room, a);
   lockIn(rooms, room, b);
   rooms.start(room, questions);
+  openAnswers(clock, rooms, room);
   return { clock, rooms, room, a, b };
+}
+
+/** Past the boxes and read steps, to the moment the answers open. */
+function openAnswers(clock: { t: number }, rooms: Rooms, room: ReturnType<Rooms['create']>) {
+  for (let i = 0; i < 2 && room.game!.step !== 'question'; i++) { clock.t = room.game!.stepEndsAt; rooms.tick(room); }
 }
 
 test('speed scoring: full bonus at once, base points at the buzzer', () => {
@@ -196,9 +202,14 @@ test('answers stay secret until the reveal, then one tally adds the points', () 
   clock.t += TALLY_MS;
   rooms.tick(room);
   view = rooms.publicState(room, '').game!;
-  assert.equal(view.step, 'question');
+  assert.equal(view.step, 'read'); // the next question shows, its answers don't yet
   assert.equal(view.index, 1);
+  assert.deepEqual(view.answers, ['', '', '', '']);
   assert.deepEqual(view.answered, []);
+  assert.throws(() => rooms.answer(room, a.id, 1, 0), /Too late/);
+  openAnswers(clock, rooms, room);
+  assert.equal(rooms.publicState(room, '').game!.answers.length, 4);
+  assert.notEqual(rooms.publicState(room, '').game!.answers[0], '');
 });
 
 test('the first answer is final, and late or stale taps are refused', () => {
@@ -253,11 +264,16 @@ test('debuffs wait for the next question, stack with a cap, and last that questi
   assert.deepEqual(view.next, { [a.id]: { bomble: 5 } });
 
   const nextQuestion = () => { for (const ms of [ANSWER_MS, REVEAL_MS, TALLY_MS]) { clock.t += ms; rooms.tick(room); } };
+  const boxes = () => rooms.publicState(room, '').game!;
   nextQuestion();
-  view = rooms.publicState(room, '').game!;
+  view = boxes();
   assert.equal(view.index, 1);
+  assert.equal(view.step, 'boxes'); // five boxes to throw first, each from the only other player
+  assert.equal(view.throws.length, 5);
+  assert.ok(view.throws.every(t => t.from === b.id && t.to === a.id && t.power === 'bomble'));
   assert.deepEqual(view.debuffs, { [a.id]: { bomble: 5 } });
   assert.deepEqual(view.next, {});
+  openAnswers(clock, rooms, room);
   rooms.giveDebuffs(room, b.id, { nibblers: 1 });
   nextQuestion();
   view = rooms.publicState(room, '').game!;
@@ -277,4 +293,25 @@ test('questions: shuffled answers keep track of the right one, and the local pac
     assert.equal(new Set(p.answers).size, 4);
     assert.ok(p.correct >= 0);
   }
+});
+
+test('random powers: each player throws one random debuff at an opponent, and the boxes come first', () => {
+  const clock = { t: 1_000 };
+  const rooms = new Rooms(() => clock.t);
+  rooms.randomPowers = true;
+  const room = rooms.create();
+  const a = rooms.join(room.code, 'A').player;
+  const b = rooms.join(room.code, 'B').player;
+  lockIn(rooms, room, a);
+  lockIn(rooms, room, b);
+  rooms.start(room, [Q(), Q()]);
+  const view = rooms.publicState(room, '').game!;
+  assert.equal(view.step, 'boxes');
+  assert.equal(view.throws.length, 2);
+  for (const t of view.throws) {
+    assert.notEqual(t.from, t.to);
+    assert.equal(view.debuffs[t.to][t.power]! >= 1, true);
+  }
+  assert.deepEqual(view.answers, ['', '', '', '']);
+  assert.throws(() => rooms.answer(room, a.id, 0, 0), /Too late/); // nothing to answer during the boxes
 });

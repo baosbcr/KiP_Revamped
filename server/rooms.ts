@@ -47,6 +47,8 @@ export function cleanCode(raw: unknown): string {
 export class Rooms {
   private rooms = new Map<string, Room>();
 
+  /** Every player throws a random Power Play each question, until the pick screen exists (dev turns it on). */
+  randomPowers = false;
   constructor(private now: () => number = Date.now) {}
 
   create(): Room {
@@ -162,7 +164,7 @@ export class Rooms {
     this.checkStart(room);
     if (!questions.length) throw new RoomError('No questions to play.');
     room.phase = 'playing';
-    room.game = G.newGame(questions, room.players.map(p => p.id), this.now());
+    room.game = G.newGame(questions, room.players.map(p => p.id), this.now(), { randomPowers: this.randomPowers });
   }
 
   answer(room: Room, playerId: string, index: unknown, choice: unknown): void {
