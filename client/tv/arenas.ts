@@ -1,8 +1,8 @@
 // The four answer arenas: framed panels on the floor in a 2×2 grid, like KiP (and like the phone's buttons: ▲ ◆ at
 // the back, ● ■ in front), in front of the landing strip where players wait. Players walk into the one they picked
-// when time is up, and the right one lights up.
+// when time is up, and the right one lights up. Each answer is printed on its tray's floor, along the front, like
+// KiP: no floating labels. Players stand behind the print, so their feet don't cover it.
 import * as THREE from 'three';
-import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { ARENAS } from '../../shared/protocol.ts';
 
 export const ARENA_W = 3.4;
@@ -26,8 +26,14 @@ interface Arena {
   floor: THREE.MeshStandardMaterial;
   rails: THREE.MeshStandardMaterial;
   base: THREE.Color;
-  label: HTMLDivElement;
+  /** The answer printed on the floor. */
+  print: { canvas: HTMLCanvasElement; tex: THREE.CanvasTexture; mat: THREE.MeshStandardMaterial };
 }
+
+/** The printed band along the front of each tray: how deep it is, and its middle (from the tray's centre). */
+const PRINT_D = 0.85;
+const PRINT_Z = ARENA_D / 2 - 0.08 - PRINT_D / 2;
+const PRINT_PX = 160; // canvas pixels per metre
 
 export class ArenaStage {
   readonly group = new THREE.Group();
@@ -58,15 +64,19 @@ export class ArenaStage {
         rail.castShadow = rail.receiveShadow = true;
         group.add(rail);
       }
-      const label = document.createElement('div');
-      label.className = 'arena-label';
-      label.style.setProperty('--a', a.color);
-      const tag = new CSS2DObject(label);
-      tag.position.set(0, 0.1, ARENA_D / 2 + 0.25);
-      tag.center.set(0.5, 0); // hang the label below the front rail
-      group.add(tag);
+      const canvas = document.createElement('canvas');
+      Object.assign(canvas, { width: Math.round((ARENA_W - 0.2) * PRINT_PX), height: Math.round(PRINT_D * PRINT_PX) });
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 8;
+      const mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.9, depthWrite: false });
+      const print = new THREE.Mesh(new THREE.PlaneGeometry(ARENA_W - 0.2, PRINT_D), mat);
+      print.rotation.x = -Math.PI / 2;
+      print.position.set(0, 0.052, PRINT_Z);
+      print.receiveShadow = true;
+      group.add(print);
       this.group.add(group);
-      this.arenas.push({ group, floor, rails, base, label });
+      this.arenas.push({ group, floor, rails, base, print: { canvas, tex, mat } });
     });
     this.spot.position.set(0, 9, ARENA_Z + 2);
     this.spot.castShadow = false;
@@ -77,15 +87,45 @@ export class ArenaStage {
 
   show(visible: boolean) {
     this.group.visible = visible;
-    for (const a of this.arenas) a.label.hidden = !visible;
   }
 
+  /** Prints each answer on its tray's floor: the shape, then the text, as big as fits (up to two lines). */
   setAnswers(answers: string[]) {
     this.arenas.forEach((a, i) => {
-      a.label.replaceChildren();
-      const shape = document.createElement('b');
-      shape.textContent = ARENAS[i].shape;
-      a.label.append(shape, answers[i] ?? '');
+      const { canvas, tex } = a.print;
+      const ctx = canvas.getContext('2d')!;
+      const W = canvas.width, H = canvas.height, pad = H * 0.08;
+      ctx.clearRect(0, 0, W, H);
+      const ink = '#' + a.base.clone().multiplyScalar(0.55).getHexString();
+      const text = answers[i] ?? '';
+      const shapeW = H * 0.62;
+      ctx.fillStyle = ink;
+      ctx.textBaseline = 'middle';
+      ctx.font = `900 ${H * 0.5}px system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText(ARENAS[i].shape, pad + shapeW / 2, H / 2);
+      // Biggest size where the text fits in one line, else two.
+      const room = W - shapeW - pad * 3, font = (px: number) => `800 ${px}px system-ui, sans-serif`;
+      let size = H * 0.46, lines = [text];
+      const fits = (ls: string[], px: number) => { ctx.font = font(px); return ls.every(l => ctx.measureText(l).width <= room); };
+      while (size > H * 0.24 && !fits(lines, size)) size -= 2;
+      if (!fits(lines, size)) {
+        const words = text.split(/\s+/);
+        let best = [text];
+        for (let k = 1; k < words.length; k++) {
+          const two = [words.slice(0, k).join(' '), words.slice(k).join(' ')];
+          ctx.font = font(100);
+          if (Math.max(...two.map(l => ctx.measureText(l).width)) < Math.max(...best.map(l => ctx.measureText(l).width))) best = two;
+        }
+        lines = best;
+        size = H * 0.4;
+        while (size > H * 0.14 && !fits(lines, size)) size -= 2;
+      }
+      ctx.font = font(size);
+      ctx.textAlign = 'left';
+      const x = pad * 2 + shapeW, lh = size * 1.08;
+      lines.forEach((l, k) => ctx.fillText(l, x, H / 2 + (k - (lines.length - 1) / 2) * lh, room));
+      tex.needsUpdate = true;
     });
   }
 
@@ -100,8 +140,8 @@ export class ArenaStage {
       if (off) a.floor.color.lerp(GREY, 0.7);
       a.rails.emissive.set(correct === i ? a.base : 0x000000);
       a.floor.emissive.set(correct === i ? a.base : 0x000000);
-      a.label.classList.toggle('right', correct === i);
-      a.label.classList.toggle('off', off);
+      a.print.mat.color.set(off ? 0x8f8a82 : 0xffffff);
+      a.print.mat.opacity = off ? 0.55 : 1;
     });
     if (correct !== null) {
       this.spot.position.x = this.spot.target.position.x = arenaX(correct);
@@ -110,12 +150,17 @@ export class ArenaStage {
     }
   }
 
-  /** Where the k-th of m players stands inside arena i: rows of three, filled from the front. */
+  /**
+   * Where the k-th of m players stands inside arena i: behind the printed answer, in rows of three (four when it's
+   * crowded), filled from the front.
+   */
   spot3(i: number, k: number, m: number): [number, number] {
-    const row = Math.floor(k / 3);
-    const inRow = Math.min(3, m - row * 3);
-    const col = k % 3;
-    return [arenaX(i) + (col - (inRow - 1) / 2) * 1.0, arenaZ(i) + 0.75 - row * 0.85];
+    const per = m > 6 ? 4 : 3;
+    const row = Math.floor(k / per);
+    const inRow = Math.min(per, m - row * per);
+    const col = k % per;
+    const front = PRINT_Z - PRINT_D / 2 - 0.35;
+    return [arenaX(i) + (col - (inRow - 1) / 2) * (per === 4 ? 0.8 : 1.0), arenaZ(i) + front - row * 0.85];
   }
 
   update() {

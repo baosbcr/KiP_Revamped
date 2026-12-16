@@ -19,7 +19,7 @@ don't block the start. The server enforces all of it.
 **Question loop (2026-12-05):** 9 questions per game from Open Trivia DB (one session token per server, so no
 repeats over an evening), falling back to `packs/starter.json` when offline. Each question: 20 s answer window (ends
 early once every connected player has answered), then everyone walks into their answer arena and the right one lights up,
-then one combined tally (500 base + up to 500 for speed). Then final standings, and "Play again" back to the lobby with
+then one combined tally (bounce-back scoring since 2026-12-16, below). Then final standings, and "Play again" back to the lobby with
 the same players. The host reads the question aloud with the browser's voice (mute button on the TV). Played through in
 the browser with two simulated phones, including TV reloads mid-question. **Not yet tried on real phones or a real TV.**
 Timings are placeholders in `shared/protocol.ts`.
@@ -88,3 +88,19 @@ fiddle, as in a question). Open: name tags sit over the props, as over boxes. Ch
 1. Playtest the loop on real phones, then tune timings and the camera.
 2. Next milestone: the topic wheel (votes + wheel powers), so players pick categories.
 3. Then the Power Plays and box delivery.
+
+### Bounce-back scoring and the alarm-clock tally (2026-12-16)
+
+Scoring follows DESIGN.md's bounce-back formula (`scoreQuestion` in `server/game.ts`, numbers in `shared/protocol.ts`,
+tested): rank points by place among the right answers plus speed points in each player's own range, which narrows on
+top and widens below the further they lead the lowest connected player. Wrong answers cost points, no answer costs
+nothing, totals can go negative, equal times share the better place. The TV's side panel is gone in a game: totals sit
+in a strip of halogen seven-segment readouts along the bottom, one case per player with the name inside, in join
+order. The tally goes one player at a time (DESIGN.md, Open questions: score readouts): the camera moves in, a white
+"place" and a black "speed" alarm clock pop in over the head one after the other and count up from zero with a flip
+click each, merge into one "points" clock that stays, and once everyone's done all the clocks drop into the strip at
+once. Answers are printed on the tray floors (no floating labels); the trays shot is lower than before. The mute
+button floats top right. TV sounds (`client/tv/sfx.ts`) are placeholders made in code, and need a click on the TV
+page first (browser rule); in the app's Browser pane João heard none, so check them in a normal browser. Checked with four bots, and frame by
+frame with `window.__tv.tallyAt(t)` (dev only: replays a tally with made-up points frozen at t s). Not yet: Points
+Party, Bet, Doubler and Trade Offer in the tally (each would be one more clock); the real flip sound.

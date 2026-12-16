@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Rooms, RoomError, cleanName } from './rooms.ts';
-import { ANSWER_MS, MAX_PLAYERS, REVEAL_MS, TALLY_MS } from '../shared/protocol.ts';
-import { ALL_IN_BEAT_MS, pointsFor, type Question } from './game.ts';
+import { ANSWER_MS, MAX_PLAYERS, REVEAL_MS, TALLY_EACH_MS, TALLY_END_MS, tallyOrder } from '../shared/protocol.ts';
+import { ALL_IN_BEAT_MS, scoreQuestion, type Question } from './game.ts';
 import { fromPack, shuffle, toQuestion } from './questions.ts';
 import type { Room, Player } from './rooms.ts';
 
@@ -165,11 +165,35 @@ function openAnswers(clock: { t: number }, rooms: Rooms, room: ReturnType<Rooms[
   for (let i = 0; i < 2 && room.game!.step !== 'question'; i++) { clock.t = room.game!.stepEndsAt; rooms.tick(room); }
 }
 
-test('speed scoring: full bonus at once, base points at the buzzer', () => {
-  assert.equal(pointsFor(0), 1000);
-  assert.equal(pointsFor(ANSWER_MS / 2), 750);
-  assert.equal(pointsFor(ANSWER_MS), 500);
-  assert.equal(pointsFor(ANSWER_MS * 2), 500);
+test('bounce-back scoring: the doc\'s examples', () => {
+  // Leader 3000 ahead of last place (both connected), one other player on 1500.
+  const scores = new Map([['lead', 3000], ['mid', 1500], ['last', 0]]);
+  const all = [...scores.keys()];
+  const at = (entries: [string, number, number][]) => new Map(entries.map(([id, choice, t]) => [id, { choice, t }]));
+  // Fast wrong (2 s): the leader loses 880, last place 88.
+  let g = scoreQuestion(scores, all, at([['lead', 1, 2], ['last', 1, 2]]), 0);
+  assert.equal(g.get('lead')!.total, -880);
+  assert.equal(g.get('last')!.total, -90);
+  // Slow wrong (15 s) costs last place about 41.
+  assert.equal(scoreQuestion(scores, all, at([['last', 1, 15]]), 0).get('last')!.total, -40);
+  // Fast right (2 s): leader 202 + rank, last place 404 + rank. Last answered first.
+  g = scoreQuestion(scores, all, at([['last', 0, 2], ['lead', 0, 2.5], ['mid', 0, 0.2]]), 0);
+  assert.deepEqual(g.get('mid'), { rank: 300, speed: 380, total: 680 }); // 1500 ahead: hi 375, full weight
+  assert.equal(g.get('last')!.rank, 250);
+  assert.equal(g.get('last')!.speed, 400);
+  assert.equal(g.get('lead')!.rank, 210);
+  assert.deepEqual(tallyOrder(Object.fromEntries(g), ['lead', 'mid', 'last']), ['mid', 'last', 'lead']);
+  // No answer costs nothing.
+  assert.deepEqual(g.size, 3);
+  assert.deepEqual(scoreQuestion(scores, all, at([]), 0).get('lead'), { rank: 0, speed: 0, total: 0 });
+});
+
+test('bounce-back scoring: last place is the lowest connected player, ties share a place', () => {
+  const scores = new Map([['a', 3000], ['gone', 0], ['b', 3000]]);
+  const at = new Map([['a', { choice: 0, t: 1 }], ['b', { choice: 0, t: 1 }]]);
+  const g = scoreQuestion(scores, ['a', 'b'], at, 0); // 'gone' dropped: a and b are level, so no lead
+  assert.deepEqual(g.get('a'), { rank: 300, speed: 470, total: 770 });
+  assert.deepEqual(g.get('b'), g.get('a'));
 });
 
 test('answers stay secret until the reveal, then one tally adds the points', () => {
@@ -190,16 +214,18 @@ test('answers stay secret until the reveal, then one tally adds the points', () 
   assert.equal(view.step, 'reveal');
   assert.equal(view.correct, 2);
   assert.deepEqual(view.choices, { [a.id]: 2, [b.id]: 1 });
-  assert.deepEqual(view.gained, { [a.id]: 750, [b.id]: 0 });
+  assert.deepEqual(view.gained, { [a.id]: 430, [b.id]: -50 }); // a: rank 300 + speed 500 × e^(−9.5/7); b: wrong at 10 s
   assert.deepEqual(view.scores, { [a.id]: 0, [b.id]: 0 }); // not added until the tally
 
   clock.t += REVEAL_MS;
   rooms.tick(room);
   view = rooms.publicState(room, '').game!;
   assert.equal(view.step, 'tally');
-  assert.deepEqual(view.scores, { [a.id]: 750, [b.id]: 0 });
+  assert.deepEqual(view.scores, { [a.id]: 430, [b.id]: -50 });
+  // One beat for each player with points to show, then back out.
+  assert.equal(room.game!.stepEndsAt - clock.t, 2 * TALLY_EACH_MS + TALLY_END_MS);
 
-  clock.t += TALLY_MS;
+  clock.t = room.game!.stepEndsAt;
   rooms.tick(room);
   view = rooms.publicState(room, '').game!;
   assert.equal(view.step, 'read'); // the next question shows, its answers don't yet
@@ -222,7 +248,7 @@ test('the first answer is final, and late or stale taps are refused', () => {
   clock.t += ANSWER_MS + 1;
   assert.throws(() => rooms.answer(room, b.id, 0, 0), /Too late/);
   rooms.tick(room);
-  assert.deepEqual(rooms.publicState(room, '').game!.gained, { [a.id]: 1000, [b.id]: 0 });
+  assert.deepEqual(rooms.publicState(room, '').game!.gained, { [a.id]: 800, [b.id]: 0 });
 });
 
 test('a dropped player does not hold up the answer window', () => {
@@ -237,9 +263,9 @@ test('a dropped player does not hold up the answer window', () => {
 test('after the last tally the game is over, and the host can go again', () => {
   const { clock, rooms, room, a } = started([Q()]);
   rooms.answer(room, a.id, 0, 0);
-  for (const ms of [ANSWER_MS, REVEAL_MS, TALLY_MS]) { clock.t += ms; rooms.tick(room); }
+  for (let i = 0; i < 3; i++) { clock.t = room.game!.stepEndsAt; rooms.tick(room); }
   assert.equal(room.phase, 'over');
-  assert.equal(rooms.publicState(room, '').game!.scores[a.id], 1000);
+  assert.equal(rooms.publicState(room, '').game!.scores[a.id], 800);
   assert.equal(rooms.tick(room), false);
   rooms.again(room);
   assert.equal(room.phase, 'lobby');
@@ -263,7 +289,7 @@ test('debuffs wait for the next question, stack with a cap, and last that questi
   assert.deepEqual(view.debuffs, {}); // not on this question
   assert.deepEqual(view.next, { [a.id]: { bomble: 5 } });
 
-  const nextQuestion = () => { for (const ms of [ANSWER_MS, REVEAL_MS, TALLY_MS]) { clock.t += ms; rooms.tick(room); } };
+  const nextQuestion = () => { for (let i = 0; i < 3; i++) { clock.t = room.game!.stepEndsAt; rooms.tick(room); } };
   const boxes = () => rooms.publicState(room, '').game!;
   nextQuestion();
   view = boxes();

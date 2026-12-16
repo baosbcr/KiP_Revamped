@@ -3,11 +3,14 @@ import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import QRCode from 'qrcode';
 import { socket, session } from '../net.ts';
 import { Avatar, IDLE, loadCharacter } from './avatar.ts';
-import { ArenaStage, STAGE_WIDTH, STAGE_FRONT, WAIT_Z } from './arenas.ts';
+import { ArenaStage, ARENA_W, STAGE_WIDTH, STAGE_FRONT, WAIT_Z } from './arenas.ts';
 import { boxMesh, CONDITIONS, type Condition } from './effects.ts';
 import { speak, toggleMute } from './voice.ts';
+import { AlarmClock, CLOCK_H, CLOCK_W, type ClockLook } from './clock.ts';
+import { audioState, clunk, flip } from './sfx.ts';
+import { drawReadout, readoutSize } from './halogen.ts';
 import {
-  ANSWER_MS, ARENAS, BOX_LAND_MS, MIN_PLAYERS, MAX_PLAYERS, THROW_FLIGHT_MS, THROW_GAP_MS, TOUR_EACH_MS, popStartMs, tossMs,
+  ANSWER_MS, ARENAS, BOX_LAND_MS, MIN_PLAYERS, TALLY_EACH_MS, tallyOrder, MAX_PLAYERS, THROW_FLIGHT_MS, THROW_GAP_MS, TOUR_EACH_MS, popStartMs, tossMs,
   type Debuff, type GameView, type PublicPlayer, type RoomState, type Throw,
 } from '../../shared/protocol.ts';
 
@@ -21,7 +24,6 @@ const waitZ = (n: number) => WAIT_Z - Math.max(0, n * WAIT_SPACING - 9) * 0.45;
 /** Into the reveal: the walk takes this long, then the right arena lights up. */
 const WALK_S = 1.8;
 const LIGHT_DELAY_MS = 2_300;
-const COUNT_MS = 1_600;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const status = $('status');
 const fmt = (n: number) => Math.round(n).toLocaleString('en');
@@ -72,7 +74,7 @@ const camTarget = new THREE.Vector3(), lookTarget = new THREE.Vector3();
  * players and the question while it's read (no trays, so no answers); or the whole stage with the trays.
  */
 type Shot = { kind: 'lineup'; n: number } | { kind: 'close'; n: number } | { kind: 'read'; n: number } | { kind: 'arenas' }
-  | { kind: 'focus'; id: string };
+  | { kind: 'focus'; id: string } | { kind: 'zoom'; id: string };
 /** How fast the camera chases its target (per second); quicker for the tour's little pans. */
 let camRate = 2;
 let shot: Shot = { kind: 'lineup', n: 0 };
@@ -107,14 +109,30 @@ function frame() {
     const dist = Math.max(span / 2 / Math.tan(vfov / 2), charHeight * 1.2 / Math.tan(hfov / 2));
     camTarget.set(x, span * 0.45 + dist * 0.1, z + dist);
     lookTarget.set(x, span * 0.45, z);
-  } else {
-    // Higher up and tilted down over the 2×2 grid, so every tray reads, with the landing strip at the back. The
-    // question box covers the top of the picture.
-    const depth = STAGE_FRONT - WAIT_Z;
-    const dist = Math.max((STAGE_WIDTH + 1) / 2 / Math.tan(hfov / 2), depth * 1.6);
-    camTarget.set(0, dist * 0.78, STAGE_FRONT + dist * 0.5);
-    lookTarget.set(0, 0, (STAGE_FRONT + WAIT_Z) / 2 - 0.6);
-  }
+  } else if (shot.kind === 'zoom') {
+    // The tally's move in on a player: the same angle as the shot over the trays, just closer along the same line
+    // (João, 2026-12-16), looking at their middle so the clocks over the head show too.
+    const a = avatars.get(shot.id);
+    if (!a) return;
+    arenasView(hfov);
+    _dir.copy(camTarget).sub(lookTarget);
+    lookTarget.set(a.root.position.x, charHeight * 0.95, a.root.position.z);
+    camTarget.copy(lookTarget).addScaledVector(_dir, ZOOM_IN);
+  } else arenasView(hfov);
+}
+
+const _dir = new THREE.Vector3();
+/** How close the tally's zoom gets: this fraction of the trays shot's distance. */
+const ZOOM_IN = 0.62;
+/**
+ * Over the 2×2 grid, with the landing strip at the back. Lowered (João, 2026-12-16: closer to the ground), then raised
+ * a tad, still high enough that the back trays show over the front row. The question box covers the top.
+ */
+function arenasView(hfov: number) {
+  const depth = STAGE_FRONT - WAIT_Z;
+  const dist = Math.max((STAGE_WIDTH + 1) / 2 / Math.tan(hfov / 2), depth * 1.5);
+  camTarget.set(0, dist * 0.6, STAGE_FRONT + dist * 0.72);
+  lookTarget.set(0, charHeight * 0.4, (STAGE_FRONT + WAIT_Z) / 2 - 0.4);
 }
 
 // A mask can arrive before the room:state that creates its avatar (e.g. right after a TV reload).
@@ -328,11 +346,8 @@ function renderGame(state: RoomState, g: GameView) {
     else lightUp(state, g, false);
   }
 
-  if (g.step === 'tally' && fresh) {
-    arenas.light(g.correct!);
-    for (const p of state.players) avatars.get(p.id)?.showGain(g.gained?.[p.id] ?? 0);
-  }
-  renderScores(state, g, g.step === 'tally' && fresh);
+  if (g.step === 'tally' && fresh) arenas.light(g.correct!);
+  renderScores(state, g, g.step === 'tally' && fresh && !reload);
   staged = key;
 }
 
@@ -432,9 +447,6 @@ function updateToss() {
   }
 }
 
-// ---- scoreboard (side panel) ----
-const shownScore = new Map<string, number>();
-let countAnim = 0;
 /**
  * Debuffs on the characters (DESIGN.md, Power Plays), from the read step to time-up (the box pop puts them on in
  * the toss). Nibblers puts rats at their feet.
@@ -458,54 +470,228 @@ function clearConditions(state: RoomState) {
   }
 }
 
-function renderScores(state: RoomState, g: GameView, countUp: boolean) {
-  const board = $('board');
-  // Sorted by the totals before this question's points, so rows don't jump while counting.
-  const before = (id: string) => (g.scores[id] ?? 0) - (g.step === 'tally' && countUp ? g.gained?.[id] ?? 0 : 0);
-  const order = [...state.players].sort((a, b) => before(b.id) - before(a.id));
-  board.replaceChildren(...order.map(p => {
-    const li = document.createElement('li');
+// ---- the score strip and the tally (DESIGN.md: score readouts, one combined tally) ----
+// Totals in halogen seven-segment readouts along the bottom of the stage, one unit per player with their name, in a
+// fixed order (no re-sorting). The tally (João, 2026-12-16): one player at a time, highest points first, the camera
+// pans to them and each part of their points counts up from zero in its own clock over their head (a flip per step);
+// the clocks merge into one, which stays there. Once everyone's done the camera pulls back out and every clock drops
+// into its score at once, and the totals count.
+const READOUT_CELLS = 5;
+/**
+ * A player's turn (s from its start): one clock at a time, place (absolute) first: it pops in, counts up, then the next
+ * one pops in on top and counts (João, 2026-12-16); then they merge.
+ */
+const POP_AT = 0.35, POP_S = 0.2, COUNT_S = 0.55, NEXT_GAP = 0.1, MERGE_S = 0.35;
+/** When part j pops in; it counts from POP_S later. */
+const partAt = (j: number) => POP_AT + j * (POP_S + COUNT_S + NEXT_GAP);
+/** After the last turn: back out, everyone's clock drops, the totals count. */
+const OUT_S = 0.8, DROP_S = 0.8, SUM_S = 1.0;
+const EACH_S = TALLY_EACH_MS / 1000;
+/** Bottom of the clocks: a little over the name tag. */
+const CLOCK_Y = () => charHeight + 0.32 + CLOCK_H / 2;
+/** What each strip readout shows right now (it counts during the tally). */
+const shownScore = new Map<string, number>();
+const chips = new Map<string, { li: HTMLLIElement; canvas: HTMLCanvasElement; text: string }>();
+interface Turn {
+  id: string;
+  /** Each part of their points in its own clock (rank, speed; buffs later). */
+  parts: { value: number; clock: AlarmClock }[];
+  /** The merged clock: the question's points. */
+  total: AlarmClock;
+  points: number;
+  from: number;
+  to: number;
+}
+/** `at`: dev only, freezes the tally at that many seconds (window.__tv.tallyAt), and keeps it through state changes. */
+let tally: { startedAt: number; turns: Turn[]; at?: number; merged: Set<string>; dropped: boolean } | undefined;
+let lastFlip = 0;
+const flipOnce = () => { const now = performance.now(); if (now - lastFlip > 28) { lastFlip = now; flip(); } };
+
+function drawChip(id: string) {
+  const chip = chips.get(id);
+  if (!chip) return;
+  const text = String(Math.round(shownScore.get(id) ?? 0));
+  if (text === chip.text) return;
+  chip.text = text;
+  drawReadout(chip.canvas, text, Math.max(READOUT_CELLS, text.length));
+}
+
+function renderScores(state: RoomState, g: GameView, tallyStarts: boolean) {
+  const strip = $('strip');
+  const ids = state.players.map(p => p.id);
+  if ([...chips.keys()].join() !== ids.join()) {
+    chips.clear();
+    strip.replaceChildren(...state.players.map(p => {
+      const li = document.createElement('li');
+      const name = document.createElement('span');
+      name.className = 'name';
+      const canvas = document.createElement('canvas');
+      const { w, h } = readoutSize(READOUT_CELLS, 48);
+      Object.assign(canvas, { width: w, height: h });
+      li.append(name, canvas);
+      chips.set(p.id, { li, canvas, text: '' });
+      return li;
+    }));
+  }
+  for (const p of state.players) {
+    const { li } = chips.get(p.id)!;
     li.style.setProperty('--player', p.color);
+    li.querySelector('.name')!.textContent = p.name;
     li.classList.toggle('offline', !p.connected);
     li.classList.toggle('in', g.step === 'question' && g.answered.includes(p.id));
-    const name = document.createElement('span');
-    name.className = 'name';
-    name.textContent = p.name;
-    const gain = document.createElement('span');
-    gain.className = 'gain';
-    const pts = g.gained?.[p.id] ?? 0;
-    if (g.step === 'tally' && pts) gain.textContent = `+${fmt(pts)}`;
-    const score = document.createElement('span');
-    score.className = 'score';
-    score.dataset.id = p.id;
-    score.textContent = fmt(shownScore.get(p.id) ?? g.scores[p.id] ?? 0);
-    li.append(name, gain, score);
-    return li;
-  }));
-
-  if (!countUp) {
-    cancelAnimationFrame(countAnim);
-    for (const p of state.players) shownScore.set(p.id, g.scores[p.id] ?? 0);
-    for (const el of board.querySelectorAll<HTMLElement>('.score')) el.textContent = fmt(g.scores[el.dataset.id!] ?? 0);
-    return;
   }
-  // The one combined tally: every counter runs at once, then the board re-sorts.
-  const from = new Map(state.players.map(p => [p.id, before(p.id)]));
-  const t0 = performance.now();
-  cancelAnimationFrame(countAnim);
-  const step = () => {
-    const k = Math.min(1, (performance.now() - t0) / COUNT_MS);
-    const ease = 1 - (1 - k) ** 3;
-    for (const el of board.querySelectorAll<HTMLElement>('.score')) {
-      const id = el.dataset.id!;
-      const v = from.get(id)! + ((g.scores[id] ?? 0) - from.get(id)!) * ease;
-      shownScore.set(id, v);
-      el.textContent = fmt(v);
-    }
-    if (k < 1) countAnim = requestAnimationFrame(step);
-    else renderScores(state, g, false); // settle, and re-sort by the new totals
+  if (tallyStarts && tally?.at === undefined) startTally(state, g);
+  else if (!(g.step === 'tally' && tally) && tally?.at === undefined) {
+    // Outside a running tally the readouts just show the totals.
+    endTally();
+    for (const id of ids) shownScore.set(id, g.scores[id] ?? 0);
+  }
+  for (const id of ids) drawChip(id);
+}
+
+function startTally(state: RoomState, g: GameView) {
+  endTally();
+  const ids = state.players.map(p => p.id), parts = g.parts ?? {};
+  for (const id of ids) shownScore.set(id, (g.scores[id] ?? 0) - (g.gained?.[id] ?? 0));
+  tally = {
+    startedAt: g.stepStartedAt, merged: new Set(), dropped: false,
+    turns: tallyOrder(parts, ids).map(id => {
+      const p = parts[id];
+      // Both parts always show, even at 0: place (absolute) in white, speed (relative) in black.
+      const clock = (caption: string, look: ClockLook) => { const c = new AlarmClock(caption, look); scene.add(c.root); return c; };
+      return {
+        id, points: p.total, from: (g.scores[id] ?? 0) - p.total, to: g.scores[id] ?? 0,
+        parts: [{ value: p.rank, clock: clock('place', 'white') }, { value: p.speed, clock: clock('speed', 'black') }],
+        total: clock('points', 'cream'),
+      };
+    }),
   };
-  countAnim = requestAnimationFrame(step);
+}
+
+function endTally() {
+  for (const turn of tally?.turns ?? []) { for (const p of turn.parts) p.clock.dispose(); turn.total.dispose(); }
+  tally = undefined;
+}
+
+const _ndc = new THREE.Vector3(), _a = new THREE.Vector3();
+/**
+ * Popping into existence like a bubble (João, 2026-12-16): it swells out of nothing past full size, then wobbles like
+ * jelly, wide-and-short then tall-and-thin, settling. k: seconds since the pop. Returns x and y scales.
+ */
+const BUBBLE_S = 0.55;
+function bubble(k: number): [number, number] {
+  if (k <= 0) return [0.001, 0.001];
+  const grow = Math.min(1, k / 0.12), s = grow < 1 ? 1.12 * grow * grow * (3 - 2 * grow) : 1 + 0.12 * Math.exp(-(k - 0.12) * 9);
+  const w = k >= BUBBLE_S ? 0 : 0.22 * Math.exp(-k * 7) * Math.sin(k * 34);
+  return [s * (1 + w), s * (1 - w)];
+}
+const easeInOut = (k: number) => (k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2);
+const clamp01 = (k: number) => Math.min(1, Math.max(0, k));
+/** Counting up from zero a flip at a time: about 14 steps, in tens. */
+const counted = (value: number, k: number) => Math.round((value * Math.floor(clamp01(k) * 14)) / 14 / 10) * 10;
+
+/** The tally, each frame (see above). */
+function updateTally() {
+  if (!tally) return;
+  const t = tally.at ?? (Date.now() + clockOffset - tally.startedAt) / 1000;
+  const turns = tally.turns, end = turns.length * EACH_S;
+  // The camera: on whoever's turn it is, then back out over the trays.
+  const now = turns[Math.floor(t / EACH_S)];
+  if (now && t < end) {
+    camRate = 4;
+    // No move when they're already well in the picture: on the same tray as whoever the camera is on, or the one
+    // behind it (João, 2026-12-16). Not one in front: that's closer to the camera and can be cut off.
+    const on = shot.kind === 'zoom' ? avatars.get(shot.id)?.root.position : undefined;
+    const next = avatars.get(now.id)?.root.position;
+    const inShot = !!on && !!next && Math.abs(next.x - on.x) < ARENA_W / 2 + 0.3 && next.z < on.z + 0.6;
+    if (!inShot && (shot.kind !== 'zoom' || shot.id !== now.id)) shot = { kind: 'zoom', id: now.id };
+    frame();
+  } else if (shot.kind !== 'arenas') {
+    camRate = 2.5;
+    shot = { kind: 'arenas' };
+    frame();
+  }
+  const stageRect = stage.getBoundingClientRect();
+  const vfov = THREE.MathUtils.degToRad(camera.fov);
+  // Players side by side on one tray would bump clocks: stack the crowded ones in rows, left to right.
+  const lift = new Map<string, number>(), placed: { x: number; z: number; row: number }[] = [];
+  for (const turn of [...turns].sort((p, q) => (avatars.get(p.id)?.root.position.x ?? 0) - (avatars.get(q.id)?.root.position.x ?? 0))) {
+    const at = avatars.get(turn.id)?.root.position;
+    if (!at) continue;
+    let row = 0;
+    while (placed.some(o => o.row === row && Math.abs(o.x - at.x) < CLOCK_W * 1.08 && Math.abs(o.z - at.z) < 1.5)) row++;
+    placed.push({ x: at.x, z: at.z, row });
+    lift.set(turn.id, row * (CLOCK_H + 0.12));
+  }
+  const drop = t - end - OUT_S;
+  turns.forEach((turn, i) => {
+    const a = avatars.get(turn.id), chip = chips.get(turn.id);
+    if (!a || !chip) return;
+    const u = t - i * EACH_S, base = CLOCK_Y() + (lift.get(turn.id) ?? 0);
+    _a.copy(a.root.position).setY(base);
+    const all = [...turn.parts.map(p => p.clock), turn.total];
+    for (const c of all) { c.root.visible = false; c.root.quaternion.copy(camera.quaternion); }
+    if (u < POP_AT) return; // not their turn yet
+    const m = turn.parts.length;
+    const mergeAt = partAt(m - 1) + POP_S + COUNT_S + 0.15;
+    if (u < mergeAt + MERGE_S) {
+      // The parts, stacked over the head (place at the bottom), each counting up from zero; then the upper ones drop
+      // onto the bottom one.
+      const sink = easeInOut(clamp01((u - mergeAt) / MERGE_S));
+      turn.parts.forEach((p, j) => {
+        if (u < partAt(j)) return;
+        p.clock.root.visible = true;
+        const [sx, sy] = bubble(u - partAt(j));
+        p.clock.root.scale.set(sx, sy, Math.min(sx, sy));
+        p.clock.root.position.copy(_a).setY(base + j * (CLOCK_H + 0.1) * (1 - sink));
+        if (p.clock.set(counted(p.value, (u - partAt(j) - POP_S) / COUNT_S))) flipOnce();
+      });
+      return;
+    }
+    // Merged into one: the question's points, staying over the head until everyone's done.
+    if (!tally!.merged.has(turn.id)) { tally!.merged.add(turn.id); if (tally!.at === undefined) clunk(); }
+    const { total } = turn;
+    if (drop < 0) {
+      total.root.visible = true;
+      total.root.position.copy(_a);
+      const b = (u - mergeAt - MERGE_S) / 0.6; // a penalty blinks twice
+      total.set(turn.points, turn.points < 0 && b > 0 && b < 1 && Math.floor(b * 4) % 2 === 0);
+      // The merged clock wobbles in too.
+      const [sx, sy] = bubble(u - mergeAt - MERGE_S + 0.12);
+      total.root.scale.set(sx, sy, Math.min(sx, sy));
+    } else if (drop < DROP_S) {
+      // Down into the score, moving evenly across the screen and shrinking to the readout's size, while coming forward
+      // to just in front of the camera (so nothing hides it).
+      const k = easeInOut(drop / DROP_S);
+      const r = chip.canvas.getBoundingClientRect();
+      const d0 = _a.distanceTo(camera.position), d1 = 3, d = THREE.MathUtils.lerp(d0, d1, k);
+      const worldPerPx = (dist: number) => (2 * dist * Math.tan(vfov / 2)) / stageRect.height;
+      const px0 = CLOCK_W / worldPerPx(d0), px1 = r.width * 1.25;
+      _ndc.copy(_a).project(camera);
+      const x1 = ((r.left + r.width / 2 - stageRect.left) / stageRect.width) * 2 - 1;
+      const y1 = -(((r.top + r.height / 2 - stageRect.top) / stageRect.height) * 2 - 1);
+      _ndc.set(THREE.MathUtils.lerp(_ndc.x, x1, k), THREE.MathUtils.lerp(_ndc.y, y1, k) + Math.sin(k * Math.PI) * 0.12, 0.5)
+        .unproject(camera);
+      total.root.visible = true;
+      total.set(turn.points);
+      total.root.position.copy(_ndc).sub(camera.position).normalize().multiplyScalar(d).add(camera.position);
+      total.root.scale.setScalar((THREE.MathUtils.lerp(px0, px1, k) * worldPerPx(d)) / CLOCK_W);
+    } else {
+      const k = clamp01((drop - DROP_S) / SUM_S);
+      const v = turn.from + (turn.to - turn.from) * (1 - (1 - k) ** 3);
+      if (String(Math.round(v)) !== chip.text && k < 1) flipOnce();
+      shownScore.set(turn.id, v);
+      drawChip(turn.id);
+    }
+  });
+  if (drop >= DROP_S && !tally.dropped) {
+    tally.dropped = true;
+    if (tally.at === undefined) clunk();
+    for (const turn of turns) {
+      const li = chips.get(turn.id)?.li;
+      if (li) { li.classList.remove('landed'); void li.offsetWidth; li.classList.add('landed'); }
+    }
+  }
 }
 
 // ---- final standings ----
@@ -553,6 +739,7 @@ let firstRender = true;
 function render(state: RoomState) {
   current = state;
   document.body.dataset.phase = state.phase;
+  if (state.phase !== 'playing') endTally();
   syncAvatars(state);
   if (state.phase === 'lobby') {
     if (staged !== '') {
@@ -601,6 +788,7 @@ renderer.setAnimationLoop(time => {
   camera.position.lerp(camTarget, Math.min(1, dt * camRate));
   look.lerp(lookTarget, Math.min(1, dt * camRate));
   camera.lookAt(look);
+  updateTally();
   // The fog starts past whatever we're looking at, so a far-back shot (many players) doesn't sink into it.
   const seen = camera.position.distanceTo(look);
   (scene.fog as THREE.Fog).near = Math.max(18, seen + 6);
@@ -613,4 +801,19 @@ renderer.setAnimationLoop(time => {
 });
 
 // For poking at from the console in dev (camera checks): window.__tv.
-if (location.hostname === 'localhost') (window as unknown as { __tv: unknown }).__tv = { camera, avatars, get shot() { return shot; } };
+if (location.hostname === 'localhost') (window as unknown as { __tv: unknown }).__tv = {
+  camera, avatars, audioState, clunk, flip, get shot() { return shot; }, get tally() { return tally; },
+  /** Replays the tally with made-up points, frozen at t seconds (undefined: let it run; null: drop it). */
+  tallyAt(t: number | undefined | null, points = [640, -880, 0, 120, -40, 300, 80, -500]) {
+    if (t === null) { if (tally) tally.at = undefined; endTally(); return; }
+    if (!current?.game) return;
+    const g = current.game, ps = current.players;
+    const pts = (i: number) => points[i % points.length];
+    if (!tally) startTally(current, { ...g, stepStartedAt: Date.now() + clockOffset,
+      parts: Object.fromEntries(ps.map((p, i) => [p.id, pts(i) > 0
+        ? { rank: 210, speed: pts(i) - 210, total: pts(i) } : { rank: 0, speed: pts(i), total: pts(i) }])),
+      gained: Object.fromEntries(ps.map((p, i) => [p.id, pts(i)])),
+      scores: Object.fromEntries(ps.map((p, i) => [p.id, (g.scores[p.id] ?? 0) + pts(i)])) });
+    tally!.at = t ?? undefined;
+  },
+};

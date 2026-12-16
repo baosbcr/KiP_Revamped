@@ -121,11 +121,13 @@ thrown and exploded → question → reveal] × N
     strip behind them.
   - **The phone says "Look at the TV"** whenever nothing happens on it: the box toss, the reveal and the tally
     (2026-12-16). It shows no result (above).
-  - **Scores live in a bottom strip of face chips**, so the whole screen is the stage. A side panel is the fallback if
-    8 chips crowd the bottom.
+  - **Scores live in a bottom strip**, so the whole screen is the stage (built 2026-12-16: name with a player-colour
+    bar and a halogen readout each, in join order, wrapping to two rows if needed).
   - **The timer is an object** on the back wall (e.g. an hourglass), not a UI bar.
   - Front-row heads must not cover back-row answers: the camera sits high enough to see over them, and each answer is
-    printed towards the front lip of its tray, where feet don't go. That high angle is the default: **the camera can
+    printed towards the front lip of its tray, where feet don't go. **Lowered 2026-12-16** (João: "closer to the ground"), so faces
+    show. **No floating labels: the answer is printed on the tray's floor** along its front, like KiP (2026-12-16),
+    and players stand behind the print. From the lower camera, players on a front tray can hide a back tray's print. That high angle is the default: **the camera can
     pan to a different angle for gags** (2026-12-05).
 
 ## Ghost questions (normal rounds, from Dr.Why, 2026-12-05)
@@ -135,8 +137,8 @@ thrown and exploded → question → reveal] × N
 ## Bounce-back scoring (normal rounds, from Dr.Why; decided 2026-12-06)
 What João liked in Dr.Why that KiP didn't have: a clear way to bounce back. **Wrong answers cost points, and the cost
 grows with your score**: a leader who answers wrong is punished hard, a player with few points only a little.
-**It's a normal-round rule** (2026-12-06), not used in the special rounds or the finale. The cost curve is still to
-be tuned. Today the code scores a wrong answer 0.
+**It's a normal-round rule** (2026-12-06), not used in the special rounds or the finale. Built 2026-12-16 as below;
+the numbers are still to be tuned in playtests.
 
 **The formula** (João's idea, 2026-12-13; the numbers and curves are my suggestions, to tune in playtests). Each
 question pays two parts:
@@ -157,9 +159,9 @@ question pays two parts:
     last place −41. A fast right answer (2 s) earns the leader +202 and last place +404, plus rank points.
 - **Buffs on top** of each question's total: Points Doubler doubles it, negatives included. A Bet adds the bet-on
   player's total, which can be negative. Points Party adds a bonus to everyone who answered right.
-- **Still open**: what counts as "last place" ("the bottom qualified", João: still connected, or something else);
-  what no answer costs (suggestion: like a wrong answer at 10 s, so silence is never safer than a late guess); ties
-  on the same answer time.
+- **Decided 2026-12-16** (João): **last place is the lowest connected player**, so a dropout on 0 doesn't make
+  everyone's range harsh; **no answer costs nothing** (0); **totals can go negative**. Equal answer times share the
+  better place (my default).
 
 ## Back to the wheel: trapdoors (2026-12-05)
 - After the tally, the floor tiles under the players (the answer trays, and the floor where anyone who didn't answer
@@ -622,8 +624,25 @@ Circus* (Glitch Productions).
 **Between jobs** (2026-12-07): Caine just floats around, being an idiot.
 
 ## Open questions
-- Score readouts in the tally (needed for Trade Offer and Bet): not KiP's balloons; João leans towards **early
-  digital readouts in halogen yellow**. **Each question's result prints hovering over its character's head, in a 3D
+- Score readouts in the tally (needed for Trade Offer and Bet): not KiP's balloons; **early digital readouts in
+  halogen yellow** (João chose the full alarm clocks, 2026-12-16). **The tally as built (João, 2026-12-16):**
+  - **One player at a time, highest points this question first** (no answer: skipped). The camera moves in on them
+    along the same line as the trays shot (same angle, not too close), and doesn't move at all when they're on the
+    same tray as the last one or the one behind it.
+  - **Each part of the points is its own clock, popping in one at a time, place first**: place (absolute) in a
+    white case, then speed (relative) in a black one stacked on top. Both always show, even at 0. Each **counts up
+    from zero a flip at a time**, with a click per flip (relay / flap-card sound; placeholder made in code, the real
+    sound to be picked later).
+  - **The clocks merge over the head**: speed drops onto place and they become one cream "points" clock, with a clunk.
+    It stays there; a penalty blinks twice.
+  - **When everyone's done**, the camera goes back to the trays and **every clock drops into its score at the same
+    time**, and the totals count.
+  - **Seven segments only**: digits as a real seven-segment display draws them, all seven per digit with the unlit
+    ones faint; a minus is the middle bar, and there's no plus.
+  - **The strip**: each player's name and score are one unit, a dark display case edged in their colour with the name
+    inside above the digits.
+  - The clocks have no feet, sit just over the name tag, and crowded ones stack in rows. The question fades back.
+  - Timing: 2.9 s a player, then 3 s to drop and count (`tallyMs` in `shared/protocol.ts`). **Each question's result prints hovering over its character's head, in a 3D
   vintage digital alarm-clock case** (light case, dark window behind the digits), then moves over and **stacks on
   the score** before the count-up (2026-12-07). Storyboard (other suggestions to confirm):
   https://claude.ai/artifact/5wa3FfrUMPk3qdeuYHwHaz

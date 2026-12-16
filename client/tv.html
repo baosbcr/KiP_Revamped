@@ -45,9 +45,8 @@
     body { grid-template-columns: 1fr; grid-template-rows: 60dvh auto; }
   }
   /* ---- phases ---- */
-  #game, #over { display: none; width: 100%; }
+  #over { display: none; width: 100%; }
   [data-phase=playing] #lobby, [data-phase=over] #lobby { display: none; }
-  [data-phase=playing] #game { display: block; }
   [data-phase=over] #over { display: block; }
   .nameplate.answered::before { content: '🔒 '; }
 
@@ -64,40 +63,49 @@
   /* The box toss is a close-up on the players only: no question yet. */
   [data-phase=playing][data-step=boxes] #qbox { display: none; }
 
-  /* ---- answer arenas: labels hang under each panel ---- */
-  .arena-label { background: var(--a); color: #fff; font-weight: 800; font-size: clamp(15px, 1.4vw, 22px);
-                 padding: 6px 14px; border-radius: 12px; max-width: 16vw; text-align: center; line-height: 1.2;
-                 text-shadow: 0 1px 2px rgba(0,0,0,0.35); box-shadow: 0 3px 10px rgba(0,0,0,0.2);
-                 transition: opacity 0.3s, transform 0.3s; }
-  .arena-label b { margin-right: 8px; }
-  .arena-label.off { opacity: 0.35; }
-  .arena-label.right { transform: scale(1.15); outline: 4px solid #fff; }
-  .arena-label[hidden] { display: none; }
 
-  /* ---- "+750" over a head ---- */
-  .pop { font-weight: 900; font-size: 26px; color: #fff; text-shadow: 0 2px 0 #2f9e57, 0 0 10px rgba(0,0,0,0.4);
-         opacity: 0; pointer-events: none; }
-  .pop.show { animation: pop 2.2s ease-out forwards; }
-  @keyframes pop { 0% { opacity: 0; transform: translateY(20px) scale(0.6); } 15% { opacity: 1; transform: translateY(0) scale(1.15); }
-                   75% { opacity: 1; transform: translateY(-10px) scale(1); } 100% { opacity: 0; transform: translateY(-30px); } }
+  /* ---- the score strip: halogen readouts along the bottom of the stage, fixed order ---- */
+  #strip { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 8px 16px; list-style: none;
+           display: none; justify-content: center; gap: clamp(8px, 1.6vw, 28px); flex-wrap: wrap;
+           background: linear-gradient(transparent, rgba(11, 9, 4, 0.88) 30%); }
+  [data-phase=playing] #strip { display: flex; }
+  /* Name and score are one unit: a dark display case per player, edged in their colour, the name inside it above
+     the digits. The digits' own panel is the same near-black, so they read as one piece. */
+  #strip li { display: flex; flex-direction: column; align-items: stretch; gap: 2px; background: #120c03;
+              border: 2px solid #3b2e12; border-top: 5px solid var(--player); border-radius: 10px; padding: 3px 4px 4px;
+              box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35); }
+  #strip .name { color: #e9dcb8; font-weight: 800; font-size: clamp(11px, 0.95vw, 15px); letter-spacing: 0.04em;
+                 text-transform: uppercase; text-align: center; max-width: 9em; margin: 0 auto; overflow: hidden;
+                 text-overflow: ellipsis; white-space: nowrap; padding: 0 4px; }
+  #strip canvas { position: static; height: clamp(26px, 3vw, 42px); width: auto; display: block; margin: 0 auto; }
+  #strip li.offline { opacity: 0.45; }
+  #strip li.in .name::after { content: ' 🔒'; }
+  #strip li.landed { animation: landed 0.6s ease-out; }
+  @keyframes landed { 0% { box-shadow: 0 0 24px 6px #ffc21a; transform: scale(1.1); } 100% { box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35); transform: none; } }
+  /* The game takes the whole screen: the scores live in the strip. */
+  [data-phase=playing] { grid-template-columns: 1fr; }
+  [data-phase=playing] aside { display: none; }
+  /* After the reveal the question fades back, so the clocks over the heads have the top of the picture. */
+  [data-step=tally] #qbox { opacity: 0.25; transition: opacity 0.4s; }
 
-  /* ---- scoreboards ---- */
+  /* ---- final standings ---- */
   .board { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; width: 100%; }
-  .board li { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; text-align: left;
+  .board li { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; text-align: left;
               padding: 10px 14px; border-radius: 12px; background: #fff; border-left: 8px solid var(--player); font-weight: 700; }
-  .board li.offline { opacity: 0.5; }
-  .board li.in .name::after { content: ' 🔒'; }
   .board .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .board .gain { color: #2f9e57; font-weight: 800; }
   .board .score { font: 800 22px/1 ui-monospace, monospace; min-width: 4.5ch; text-align: right; }
   #final li:first-child { font-size: 22px; background: #fff7d6; }
   #winner { font-size: 32px; }
   .ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); font-size: 15px; padding: 8px 14px; }
+  /* Out of the side panel, so it's there in a game too (the panel hides then). */
+  #mute { position: fixed; right: 12px; top: 12px; background: var(--panel); font-size: 13px; padding: 6px 10px; z-index: 2; }
+  [data-phase=playing] #mute { opacity: 0.55; }
 </style>
 </head>
 <body>
 <div id="stage"><div id="labels"></div><div id="status">Loading…</div>
   <div id="qbox"><p id="qnum"></p><p id="qtext"></p><div class="qtimer"><div id="qtimer"></div></div></div>
+  <ol id="strip"></ol>
 </div>
 <aside>
   <div id="lobby">
@@ -113,10 +121,6 @@
     <p id="error"></p>
     <p class="muted">Page stuck loading? If the browser asks about <b>nearby devices</b> or the <b>local network</b>, tap Allow.</p>
   </div>
-  <div id="game">
-    <h1>Scores</h1>
-    <ol class="board" id="board"></ol>
-  </div>
   <div id="over">
     <h1 id="winner"></h1>
     <ol class="board" id="final"></ol>
@@ -124,8 +128,8 @@
     <button id="again">Play again</button>
     <p class="muted">Same players, back to the lobby.</p>
   </div>
-  <button class="ghost" id="mute">🔊 Host voice on</button>
 </aside>
+<button class="ghost" id="mute">🔊 Host voice on</button>
 <script type="module" src="/tv/main.ts"></script>
 </body>
 </html>

@@ -77,7 +77,6 @@ export class Avatar {
   private maskFront = new THREE.MeshStandardMaterial({ alphaTest: 0.5, roughness: 0.85, side: THREE.FrontSide });
   private maskBack = new THREE.MeshStandardMaterial({ color: 0xb38b5d, alphaTest: 0.5, roughness: 1, side: THREE.BackSide });
   private maskLoad = 0; // guards against an older photo finishing its load after a newer one
-  private pop = document.createElement('div');
   private target?: THREE.Vector3;
   private speed = 2;
   private arrive: string[] = [];
@@ -123,14 +122,6 @@ export class Avatar {
     const tag = new CSS2DObject(this.label);
     tag.position.set(0, this.height + 0.15, 0);
     this.root.add(tag);
-
-    // The renderer positions the outer element with a transform, so the animation runs on an inner one.
-    this.pop.className = 'pop';
-    const popBox = document.createElement('div');
-    popBox.append(this.pop);
-    const pop = new CSS2DObject(popBox);
-    pop.position.set(0, this.height + 0.7, 0);
-    this.root.add(pop);
   }
 
   /** Puts them somewhere at once (a TV reload), facing the camera. */
@@ -169,14 +160,6 @@ export class Avatar {
   }
 
   get walking() { return !!this.target; }
-
-  /** A "+750" that floats up above the head. */
-  showGain(points: number) {
-    this.pop.textContent = points > 0 ? `+${points.toLocaleString('en')}` : '';
-    this.pop.classList.remove('show');
-    void this.pop.offsetWidth; // restart the CSS animation
-    if (points > 0) this.pop.classList.add('show');
-  }
 
   /** Plays clips in order. Every clip but the last plays once. The last one loops if it's a looping kind. */
   play(name: string, ...then: string[]) {
@@ -300,5 +283,5 @@ export class Avatar {
     }
   }
 
-  dispose() { this.label.remove(); this.pop.parentElement?.remove(); this.mixer.stopAllAction(); this.maskFront.map?.dispose(); this.fx.dispose(); }
+  dispose() { this.label.remove(); this.mixer.stopAllAction(); this.maskFront.map?.dispose(); this.fx.dispose(); }
 }

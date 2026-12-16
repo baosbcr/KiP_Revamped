@@ -183,7 +183,7 @@ export class Rooms {
   /** Advances the game when its step is over. Returns true if anything changed. */
   tick(room: Room): boolean {
     if (room.phase !== 'playing' || !room.game) return false;
-    const r = G.tick(room.game, this.now());
+    const r = G.tick(room.game, this.now(), room.players.filter(p => p.connected).map(p => p.id));
     if (r === 'over') room.phase = 'over';
     if (r === 'moved') this.closeIfAllIn(room); // nobody left to wait for (e.g. everyone dropped but one)
     return !!r;

@@ -1,8 +1,8 @@
 // The question loop: [boxes →] read → question → reveal → tally, once per question. Pure logic driven by a clock, so it can be
 // unit-tested. The server calls tick() when stepEndsAt passes, and on answers and drops.
 import {
-  ANSWER_MS, BASE_POINTS, DEBUFFS, MAX_STACKS, REVEAL_MS, SPEED_POINTS, TALLY_MS, boxesMs, readMs,
-  type Debuff, type Debuffs, type GameView, type Step, type Throw,
+  ANSWER_MS, DEBUFFS, LEAD_FULL, MAX_STACKS, RANK_POINTS, REVEAL_MS, boxesMs, tallyMs, tallyOrder, readMs, rightWeight,
+  speedRange, wrongWeight, type Debuff, type Debuffs, type Gain, type GameView, type Step, type Throw,
 } from '../shared/protocol.ts';
 
 export interface Question {
@@ -25,7 +25,7 @@ export interface Game {
   /** This question's answers: player id → choice and when it arrived. */
   answers: Map<string, { choice: number; at: number }>;
   /** This question's points, worked out once at the reveal (the "one combined tally"). */
-  gained: Map<string, number>;
+  gained: Map<string, Gain>;
   /** Totals, without this question's points until the tally step. */
   scores: Map<string, number>;
   /** Debuffs on players for this question; they last one question. */
@@ -116,10 +116,33 @@ export function giveDebuffs(game: Game, playerId: string, give: Debuffs): Debuff
   return { ...game.next.get(playerId) };
 }
 
-/** Points for a correct answer given after elapsed ms: the full speed bonus at once, none at the buzzer. */
-export function pointsFor(elapsedMs: number): number {
-  const left = Math.min(1, Math.max(0, 1 - elapsedMs / ANSWER_MS));
-  return Math.round((BASE_POINTS + SPEED_POINTS * left) / 10) * 10;
+/**
+ * Every player's points for the question (bounce-back scoring, DESIGN.md). `scores` are the totals going in; last place
+ * is the lowest among `inGame` (the connected players), so a dropout sitting on 0 doesn't make everyone's range harsh.
+ * `answers` hold the choice and seconds taken. Equal times share the better place.
+ */
+export function scoreQuestion(
+  scores: Map<string, number>, inGame: string[], answers: Map<string, { choice: number; t: number }>, correct: number,
+): Map<string, Gain> {
+  const pool = inGame.filter(id => scores.has(id));
+  const last = Math.min(...(pool.length ? pool : [...scores.keys()]).map(id => scores.get(id)!));
+  const right = [...answers].filter(([, a]) => a.choice === correct).sort((a, b) => a[1].t - b[1].t);
+  const out = new Map<string, Gain>();
+  for (const [id, total] of scores) {
+    const a = answers.get(id);
+    if (!a) { out.set(id, { rank: 0, speed: 0, total: 0 }); continue; }
+    const lead = Math.min(1, Math.max(0, (total - last) / LEAD_FULL));
+    const { hi, lo } = speedRange(lead);
+    let rank = 0, speed: number;
+    if (a.choice === correct) {
+      const place = right.findIndex(([, b]) => b.t === a.t);
+      rank = RANK_POINTS[Math.min(place, RANK_POINTS.length - 1)];
+      speed = hi * rightWeight(a.t);
+    } else speed = lo * wrongWeight(a.t);
+    speed = Math.round(speed / 10) * 10 || 0;
+    out.set(id, { rank, speed, total: rank + speed });
+  }
+  return out;
 }
 
 /** Returns an error message for the player, or undefined if the answer was taken. */
@@ -148,7 +171,8 @@ export function closeIfAllIn(game: Game, connectedIds: string[], now: number): b
  * Moves on if the current step is over. Returns 'over' after the last tally, 'moved' after any other step change,
  * or undefined if it's too early.
  */
-export function tick(game: Game, now: number): 'moved' | 'over' | undefined {
+/** `inGame`: the connected players (for bounce-back scoring's last place); everyone if left out. */
+export function tick(game: Game, now: number, inGame?: string[]): 'moved' | 'over' | undefined {
   if (now < game.stepEndsAt) return;
   if (game.step === 'boxes') {
     setStep(game, 'read', now, readMs(game.questions[game.index].question));
@@ -162,16 +186,14 @@ export function tick(game: Game, now: number): 'moved' | 'over' | undefined {
   }
   if (game.step === 'question') {
     const q = game.questions[game.index];
-    for (const id of game.scores.keys()) {
-      const a = game.answers.get(id);
-      game.gained.set(id, a && a.choice === q.correct ? pointsFor(a.at - game.questionStartedAt) : 0);
-    }
+    const answers = new Map([...game.answers].map(([id, a]) => [id, { choice: a.choice, t: (a.at - game.questionStartedAt) / 1000 }]));
+    game.gained = scoreQuestion(game.scores, inGame ?? [...game.scores.keys()], answers, q.correct);
     setStep(game, 'reveal', now, REVEAL_MS);
     return 'moved';
   }
   if (game.step === 'reveal') {
-    for (const [id, pts] of game.gained) game.scores.set(id, (game.scores.get(id) ?? 0) + pts);
-    setStep(game, 'tally', now, TALLY_MS);
+    for (const [id, g] of game.gained) game.scores.set(id, (game.scores.get(id) ?? 0) + g.total);
+    setStep(game, 'tally', now, tallyMs(tallyOrder(Object.fromEntries(game.gained), [...game.scores.keys()]).length));
     return 'moved';
   }
   if (game.index + 1 >= game.questions.length) return 'over';
@@ -199,7 +221,8 @@ export function view(game: Game, now: number): GameView {
     ...(revealed && {
       correct: q.correct,
       choices: Object.fromEntries([...game.scores.keys()].map(id => [id, game.answers.get(id)?.choice ?? null])),
-      gained: Object.fromEntries(game.gained),
+      gained: Object.fromEntries([...game.gained].map(([id, g]) => [id, g.total])),
+      parts: Object.fromEntries(game.gained),
     }),
     scores: Object.fromEntries(game.scores),
     debuffs: Object.fromEntries(game.debuffs),

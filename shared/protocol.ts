@@ -18,7 +18,14 @@ export const QUESTIONS_PER_GAME = 9;
 export const ANSWER_MS = 20_000;
 /** Everyone walks to their arena, then the right one lights up. */
 export const REVEAL_MS = 5_500;
-export const TALLY_MS = 4_000;
+/**
+ * The tally goes one player at a time (client/tv/main.ts): the camera pans to them, each part of their points counts up
+ * in its own clock over their head, and the clocks merge into their score. Then back out.
+ */
+export const TALLY_EACH_MS = 2_900;
+/** After the last player: back out, everyone's clock drops into their score, the totals count. */
+export const TALLY_END_MS = 3_000;
+export const tallyMs = (shown: number) => shown * TALLY_EACH_MS + TALLY_END_MS;
 /**
  * The box toss before a question (DESIGN.md, Debuffs: box delivery), in a close-up on the players: the boxes land in
  * front of their owners, get thrown one after another onto their targets' heads, then all pop at once.
@@ -42,9 +49,27 @@ export const popStartMs = (throws: number, players: number) => tossMs(throws) + 
 export const boxesMs = (throws: number, players: number) => popStartMs(throws, players) + POP_MS;
 /** Reading the question before the answers show: 3 s plus 0.2 s a word, at most 7 s. */
 export const readMs = (question: string) => Math.min(7_000, 3_000 + 200 * question.trim().split(/\s+/).length);
-/** A correct answer earns BASE_POINTS, plus up to SPEED_POINTS for answering fast. */
-export const BASE_POINTS = 500;
-export const SPEED_POINTS = 500;
+/**
+ * Bounce-back scoring (DESIGN.md, numbers to tune in playtests). Rank points by place among the right answers, fastest
+ * first; speed points in each player's own range, which narrows on top and widens below the further they lead last place.
+ */
+export const RANK_POINTS = [300, 250, 210, 180, 150, 120, 100, 80];
+/** A lead this big over last place gets the harshest range. */
+export const LEAD_FULL = 3000;
+export const speedRange = (lead: number) => ({ hi: 500 - 250 * lead, lo: -100 - 900 * lead });
+/** Answer time (s) weights: full for the first 0.5 s, then dropping. Wrong answers are less forgiving. */
+export const rightWeight = (t: number) => (t <= 0.5 ? 1 : Math.exp(-(t - 0.5) / 7));
+export const wrongWeight = (t: number) => (t <= 0.5 ? 1 : 0.3 + 0.7 * Math.exp(-(t - 0.5) / 8));
+/** One player's points for a question, in parts so the tally can show each. No answer scores nothing. */
+export interface Gain { rank: number; speed: number; total: number }
+/**
+ * Whose points the tally shows, in order: highest points this question first (ties in join order). Anyone with
+ * nothing to show (no answer) is skipped.
+ */
+export function tallyOrder(parts: Record<string, Gain>, ids: string[]): string[] {
+  return ids.filter(id => parts[id] && (parts[id].rank || parts[id].speed))
+    .sort((a, b) => parts[b].total - parts[a].total || ids.indexOf(a) - ids.indexOf(b));
+}
 
 /** The four answer arenas, shared by the TV floor panels and the phone buttons. Shapes help colour-blind players. */
 export const ARENAS = [
@@ -91,6 +116,8 @@ export interface GameView {
   correct?: number;
   choices?: Record<string, number | null>;
   gained?: Record<string, number>;
+  /** The same points in their parts (rank and speed), for the tally's readouts. */
+  parts?: Record<string, Gain>;
   /** Totals. They include this question's points from the tally step on. */
   scores: Record<string, number>;
   /** Debuffs on players for this question (they last one question), and those waiting for the next one. */
