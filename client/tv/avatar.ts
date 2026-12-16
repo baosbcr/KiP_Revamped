@@ -13,6 +13,10 @@ export const IDLE = 'Unarmed_Idle';
 const WALK = 'Walking_A';
 /** The walk clip's own pace, in character heights a second, at which the feet don't slide (by eye). */
 const WALK_PACE = 0.75;
+/** Further than a walk can cover in time: they run (the trays are far from the landing strip). */
+const RUN = 'Running_A';
+const RUN_PACE = 1.9;
+const RUN_FROM = 3.2; // m/s
 const TURN_RATE = 10; // how fast they turn to face where they're going (per second)
 
 /**
@@ -80,6 +84,7 @@ export class Avatar {
   private target?: THREE.Vector3;
   private speed = 2;
   private arrive: string[] = [];
+  private gait = WALK;
   private facing = 0; // the heading they turn towards; 0 faces the camera
 
   constructor(gltf: GLTF) {
@@ -147,16 +152,18 @@ export class Avatar {
     }
     const walking = !!this.target;
     this.target = to;
-    this.speed = Math.min(4, Math.max(1.2, dist / seconds));
-    if (!walking) {
-      this.play(WALK);
+    this.speed = Math.min(7, Math.max(1.2, dist / seconds));
+    const gait = this.speed > RUN_FROM && this.actions.has(RUN) ? RUN : WALK;
+    if (!walking || gait !== this.gait) {
+      this.gait = gait;
+      this.play(gait);
       // Everyone starts on a different foot, so a crowd walking off together doesn't march in step.
-      const walk = this.actions.get(WALK);
-      if (walk) walk.time = Math.random() * walk.getClip().duration;
+      const g = this.actions.get(gait);
+      if (g) g.time = Math.random() * g.getClip().duration;
     }
     // Steps match the speed (João, 2026-12-16: further walkers looked like they slid with the same steps).
-    const walk = this.actions.get(WALK);
-    if (walk) walk.timeScale = Math.min(2.2, Math.max(0.6, this.speed / (this.height * WALK_PACE)));
+    const g = this.actions.get(gait);
+    if (g) g.timeScale = Math.min(2.2, Math.max(0.6, this.speed / (this.height * (gait === RUN ? RUN_PACE : WALK_PACE))));
   }
 
   get walking() { return !!this.target; }

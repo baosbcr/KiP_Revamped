@@ -16,8 +16,8 @@ export type Phase = 'lobby' | 'playing' | 'over';
 // Timings are placeholders (see DESIGN.md); they get tuned in playtests.
 export const QUESTIONS_PER_GAME = 9;
 export const ANSWER_MS = 20_000;
-/** Everyone walks to their arena, then the right one lights up. */
-export const REVEAL_MS = 5_500;
+/** Everyone runs to their arena (the trays are well in front of the landing strip), then the right one lights up. */
+export const REVEAL_MS = 6_500;
 /**
  * The tally goes one player at a time (client/tv/main.ts): the camera pans to them, each part of their points counts up
  * in its own clock over their head, and the clocks merge into their score. Then back out.
@@ -25,7 +25,29 @@ export const REVEAL_MS = 5_500;
 export const TALLY_EACH_MS = 2_900;
 /** After the last player: back out, everyone's clock drops into their score, the totals count. */
 export const TALLY_END_MS = 3_000;
-export const tallyMs = (shown: number) => shown * TALLY_EACH_MS + TALLY_END_MS;
+/**
+ * A player's turn, in seconds (João, 2026-12-16). Their clocks come in groups: place and speed, which merge into one;
+ * then all their buffs (the doubler, one clock per Points Party, the bet), popping in one at a time on top and counting
+ * up, which merge into a buff total; then that merges into the place + speed clock.
+ */
+export const TALLY_T = { popAt: 0.35, step: 0.85, settle: 0.9, merge: 0.35, gap: 0.25, hold: 0.45 };
+export function turnPlan(groups: number[]) {
+  const T = TALLY_T, pops: number[][] = [], collapse: number[] = [], merge: number[] = [];
+  let cur = T.popAt;
+  groups.forEach((n, i) => {
+    pops.push(Array.from({ length: n }, (_, j) => cur + j * T.step));
+    let end = cur + (n - 1) * T.step + T.settle;
+    collapse.push(end);
+    if (i > 0 && n > 1) end += T.merge + 0.1;
+    merge.push(end);
+    cur = end + T.merge + T.gap;
+  });
+  return { pops, collapse, merge, len: merge[merge.length - 1] + T.merge + T.hold };
+}
+/** A turn with these clock groups (see turnPlan). */
+export const turnMs = (groups: number[]) => Math.round(turnPlan(groups).len * 1000);
+/** The whole tally, from each shown player's clock groups. */
+export const tallyMs = (turns: number[][]) => turns.reduce((a, g) => a + turnMs(g), 0) + TALLY_END_MS;
 /**
  * The box toss before a question (DESIGN.md, Debuffs: box delivery), in a close-up on the players: the boxes land in
  * front of their owners, get thrown one after another onto their targets' heads, then all pop at once.
@@ -43,10 +65,13 @@ export const TOUR_OUT_MS = 900;
 export const POP_MS = 2_200;
 /** Into the pop, when the smoke has swallowed the boxes and what was inside comes out (the TV's POP.apply). */
 export const POP_APPLY_MS = 700;
-/** Into the box step: when the last box lands, and when the pop starts (after the tour of `players`). */
-export const tossMs = (throws: number) => BOX_LAND_MS + throws * THROW_GAP_MS + THROW_FLIGHT_MS;
-export const popStartMs = (throws: number, players: number) => tossMs(throws) + players * TOUR_EACH_MS + TOUR_OUT_MS;
-export const boxesMs = (throws: number, players: number) => popStartMs(throws, players) + POP_MS;
+/**
+ * Into the box step: when the last box lands, and when the pop starts (after the tour of `players`). Only boxes that fly
+ * take a throw's turn: a buff for yourself just lands at your feet.
+ */
+export const tossMs = (throws: Throw[]) => BOX_LAND_MS + throws.filter(flies).length * THROW_GAP_MS + THROW_FLIGHT_MS;
+export const popStartMs = (throws: Throw[], players: number) => tossMs(throws) + players * TOUR_EACH_MS + TOUR_OUT_MS;
+export const boxesMs = (throws: Throw[], players: number) => popStartMs(throws, players) + POP_MS;
 /** Reading the question before the answers show: 3 s plus 0.2 s a word, at most 7 s. */
 export const readMs = (question: string) => Math.min(7_000, 3_000 + 200 * question.trim().split(/\s+/).length);
 /**
@@ -60,14 +85,26 @@ export const speedRange = (lead: number) => ({ hi: 500 - 250 * lead, lo: -100 - 
 /** Answer time (s) weights: full for the first 0.5 s, then dropping. Wrong answers are less forgiving. */
 export const rightWeight = (t: number) => (t <= 0.5 ? 1 : Math.exp(-(t - 0.5) / 7));
 export const wrongWeight = (t: number) => (t <= 0.5 ? 1 : 0.3 + 0.7 * Math.exp(-(t - 0.5) / 8));
-/** One player's points for a question, in parts so the tally can show each. No answer scores nothing. */
-export interface Gain { rank: number; speed: number; total: number }
+/** Points Party: each party gives everyone who's right this much (a suggestion, 2026-12-16; tune in playtests). */
+export const PARTY_POINTS = 200;
+/**
+ * One player's points for a question, in parts so the tally can show each. No answer scores nothing. A buff's part is
+ * there only if they had it (even when it came to 0): doubler adds rank + speed again, penalties included; party is
+ * for answering right while a Points Party is on; bet is what the player they bet on (`betOn`) made.
+ */
+/** party: one entry per Points Party. */
+export interface Gain { rank: number; speed: number; doubler?: number; party?: number[]; bet?: number; betOn?: string; total: number }
+/** How many buff clocks a player's tally turn shows: the doubler, one per party, the bet. */
+export const buffClocks = (g: Gain) => (g.doubler !== undefined ? 1 : 0) + (g.party?.length ?? 0) + (g.bet !== undefined ? 1 : 0);
+/** A player's tally clocks, in groups (turnPlan): place and speed, then all their buffs. */
+export const groupsOf = (g: Gain) => (buffClocks(g) ? [2, buffClocks(g)] : [2]);
+const hasBuffPoints = (g: Gain) => !!g.doubler || !!g.bet || !!g.party?.some(v => v);
 /**
  * Whose points the tally shows, in order: highest points this question first (ties in join order). Anyone with
- * nothing to show (no answer) is skipped.
+ * nothing to show (no answer, no bet) is skipped.
  */
 export function tallyOrder(parts: Record<string, Gain>, ids: string[]): string[] {
-  return ids.filter(id => parts[id] && (parts[id].rank || parts[id].speed))
+  return ids.filter(id => parts[id] && (parts[id].rank || parts[id].speed || hasBuffPoints(parts[id])))
     .sort((a, b) => parts[b].total - parts[a].total || ids.indexOf(a) - ids.indexOf(b));
 }
 
@@ -85,8 +122,27 @@ export type Debuff = (typeof DEBUFFS)[number];
 export type Debuffs = Partial<Record<Debuff, number>>;
 export const MAX_STACKS = 5;
 
-/** One Power Play box: who throws it, at whom, and what's inside. */
-export interface Throw { from: string; to: string; power: Debuff }
+/**
+ * Every Power Play (DESIGN.md, Debuff catalogue). Double Trouble is two debuffs in one box. The buffs: Doubler, 50/50
+ * and Bet are played on yourself (who you bet on stays hidden until the reveal); Points Party is for the whole table.
+ */
+export const BUFFS = ['doubler', 'fifty', 'bet', 'party'] as const;
+export type Buff = (typeof BUFFS)[number];
+export type Power = Debuff | 'double' | Buff;
+/** Bet and Points Party need 3+ players, as in KiP. */
+export const TABLE_POWERS: Power[] = ['bet', 'party'];
+/**
+ * One Power Play box: who throws it, at whom, and what's inside (`inside`: Double Trouble's two debuffs). A buff for
+ * yourself has `to` = `from`.
+ */
+export interface Throw { from: string; to: string; power: Power; inside?: Debuff[] }
+/**
+ * Boxes that fly onto a head. A buff for yourself, and a Points Party, just land at your feet (the party's disco ball
+ * stays in its box until the host pops them all, João 2026-12-16).
+ */
+export const flies = (t: Throw) => t.to !== t.from;
+/** A player's buffs on this question, as everyone may see them (not who a bet is on). */
+export interface BuffsView { doubler?: true; fifty?: true; bet?: true }
 
 /**
  * boxes: the box toss, only when someone has Power Plays coming. read: the question shows, the answers don't yet
@@ -123,6 +179,11 @@ export interface GameView {
   /** Debuffs on players for this question (they last one question), and those waiting for the next one. */
   debuffs: Record<string, Debuffs>;
   next: Record<string, Debuffs>;
+  /** Buffs on players for this question, and how many Points Parties are on. */
+  buffs: Record<string, BuffsView>;
+  parties: number;
+  /** 50/50: the two wrong answers each holder no longer sees, from the question step on. */
+  fifty?: Record<string, number[]>;
   /** This question's boxes, in throwing order (the boxes step plays them). */
   throws: Throw[];
   /** Everyone in the game, in the order the camera visits them after the toss (DESIGN.md, box delivery). */

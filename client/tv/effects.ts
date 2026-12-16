@@ -194,7 +194,15 @@ type Bomber = {
   engine?: Engine; // its propeller: the TV's only Bomble sound (barks and the drop whistle are on the phone)
   home: THREE.Vector3; fall?: { vy: number; from: number }; // the nuke's place on the belly; set while it's dropping
   climb?: number; // seconds into the drop: it climbs, lets go at the top, and settles back down
+  dodge: THREE.Vector3; // how far it's swerved off its circle to miss something in its way (local to the player)
 };
+
+/**
+ * Things in the air the dog planes swerve round (João, 2026-12-16: a disco ball in their path, "that would be funny"):
+ * world positions and radii, set each frame by whoever owns them (main.ts, the Points Party balls).
+ */
+export const airObstacles: { pos: THREE.Vector3; r: number }[] = [];
+const _w = new THREE.Vector3(), _away = new THREE.Vector3(), _inv = new THREE.Matrix4();
 
 const visible = (o: THREE.Object3D | null): boolean => !o || (o.visible && visible(o.parent));
 
@@ -256,7 +264,11 @@ export class CharacterFx {
   private size = new THREE.Vector3();
   private ice: THREE.Group;
   private stars = new THREE.Group();
-  private orbit = 0; // the dog planes' angle round the player
+  // The dog planes' angle round the player. Each player's planes start somewhere else on the circle, fly at their own
+  // speed and wobble on their own beat (João, 2026-12-16: they flew in sync across players).
+  private orbit = Math.random() * Math.PI * 2;
+  private orbitRate = 1.15 + Math.random() * 0.55;
+  private jitter = Math.random() * 100;
   private bombers: Bomber[] = []; // one dog plane per Bomble stack
   private spin = 0;
   private nextCrash = 1;
@@ -659,15 +671,27 @@ export class CharacterFx {
     this.popping = { t: 0, contents, spawned: 0, boxesGone: false, applied: false };
   }
 
-  /** A puff at body-space height y, `spread` wide, that swells to `size`. */
-  private puff(y: number, spread: number, size: number, fadeAt: number) {
+  /**
+   * A buff box at their feet popping with everyone's stacks (João, 2026-12-16): its own little cloud. `at`: where the
+   * box is, in world space.
+   */
+  boxCloud(at: THREE.Vector3) {
+    const c = this.smoke.worldToLocal(at.clone()), w = this.boxSize;
+    // Big enough to swallow the box, and on the camera side of it.
+    c.z += w * 0.55;
+    for (let i = 0; i < 11; i++) this.puff(c.y + (Math.random() - 0.2) * w * 0.8, w * 0.6, w * (1.6 + Math.random() * 0.7), 0.6 + Math.random() * 0.3, c);
+  }
+
+  /** A puff at body-space height y, `spread` wide (round `at`, if given), that swells to `size`. */
+  private puff(y: number, spread: number, size: number, fadeAt: number, at?: THREE.Vector3) {
     const mat = new THREE.SpriteMaterial({ map: smokeTexture(), transparent: true, depthWrite: false, opacity: 0 });
     mat.color.setScalar(0.88 + Math.random() * 0.12);
     mat.rotation = Math.random() * Math.PI * 2;
     const sprite = new THREE.Sprite(mat);
     const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * spread;
     // A forward bias, so the camera side of the player is the first to be covered.
-    sprite.position.set(Math.cos(a) * r, y, Math.abs(Math.sin(a)) * r * 0.8 + 0.1 * this.h);
+    if (at) sprite.position.set(at.x + Math.cos(a) * r, y, at.z + Math.sin(a) * r * 0.6 + 0.05 * this.h);
+    else sprite.position.set(Math.cos(a) * r, y, Math.abs(Math.sin(a)) * r * 0.8 + 0.1 * this.h);
     sprite.scale.setScalar(size * 0.3);
     sprite.renderOrder = 2;
     this.smoke.add(sprite);
@@ -874,7 +898,7 @@ export class CharacterFx {
     while (this.bombers.length < n) this.bombers.push(this.makeBomber(this.bombers.length));
     this.follow.updateWorldMatrix(true, false);
     const atX = this.follow.matrixWorld.elements[12]; // where this player is across the TV, for stereo
-    this.orbit += dt * 1.4;
+    this.orbit += dt * this.orbitRate;
     const R = 0.28 * h, cruise = top + 0.6 * h; // a tight circle, right over their head
     this.bombers.forEach((b, i) => {
       const on = i < n;
@@ -899,14 +923,26 @@ export class CharacterFx {
       // belly, its top and both sides.
       const lift = 0.1 * h * out, dy = Math.sin(2 * a) * lift;
       pg.position.set(Math.cos(a) * r,
-        top + 0.15 * h + (cruise + i * 0.06 * h - top - 0.15 * h) * out + away * 2 * h + dy + Math.sin(t * 3 + i) * 0.02 * h
+        top + 0.15 * h + (cruise + i * 0.06 * h - top - 0.15 * h) * out + away * 2 * h + dy + Math.sin((t + this.jitter) * 3 + i) * 0.02 * h
           + this.climbing(b, dt),
         Math.sin(a) * r);
+      // Something in the way: swerve off the circle, away from it, with a startled roll, and ease back after.
+      _inv.copy(this.follow.matrixWorld).invert();
+      _away.set(0, 0, 0);
+      for (const o of airObstacles) {
+        _w.copy(o.pos).applyMatrix4(_inv); // into the player's space
+        const d = pg.position.distanceTo(_w), clear = o.r + 0.32 * h;
+        if (d < clear * 1.6) _away.add(_w.subVectors(pg.position, _w).normalize().multiplyScalar((clear * 1.6 - d) * 1.4));
+      }
+      b.dodge.lerp(_away, Math.min(1, dt * 7));
+      pg.position.add(b.dodge);
+      const startled = Math.min(1, b.dodge.length() / (0.3 * h));
       pg.rotation.y = Math.atan2(Math.cos(a), Math.sin(a)) + Math.PI; // nose along the circle
-      pg.rotation.x = out * (0.45 + 0.4 * Math.sin(a + 0.8)) + Math.sin(t * 5 + i) * 0.05; // banked into the turn, more or less, wobbling
+      pg.rotation.x = out * (0.45 + 0.4 * Math.sin(a + 0.8)) + Math.sin((t + this.jitter) * 5 + i) * 0.05 // banked into the turn, more or less, wobbling
+        + startled * Math.sin(t * 18) * 0.5; // and a panicky wobble while it swerves
       pg.rotation.z = Math.atan2(2 * Math.cos(2 * a) * lift, Math.max(R * out, 0.05 * h)) + 0.3 * (1 - out) + 0.3 * away; // nose with the slope
       pg.scale.setScalar(0.3 + 0.7 * out);
-      b.bomb.rotation.x = Math.sin(t * 4 + 1 + i) * 0.05; // the straps aren't great
+      b.bomb.rotation.x = Math.sin((t + this.jitter) * 4 + 1 + i) * 0.05; // the straps aren't great
       b.plane.prop?.quaternion.setFromAxisAngle(DOG_NOSE, t * 40 + i);
 
       // Sound: the propeller climbs in pitch as it dives and drops as it climbs, louder on the near side of the circle.
@@ -981,7 +1017,7 @@ export class CharacterFx {
     plane.group.rotation.order = 'YXZ'; // heading, then bank, then pitch
     plane.group.visible = false;
     this.follow.add(plane.group);
-    return { plane, bomb, state: 'off', age: 0, gone: 0, phase: 0, home: bomb.position.clone() };
+    return { plane, bomb, state: 'off', age: 0, gone: 0, phase: 0, home: bomb.position.clone(), dodge: new THREE.Vector3() };
   }
 
   /** Remembers a bone before a tweak, so the next frame can undo it if the animation doesn't overwrite it. */

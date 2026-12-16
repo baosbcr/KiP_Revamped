@@ -86,6 +86,11 @@
   .answers.locked button:not(.mine) { opacity: 0.5; }
   .answers button.mine { box-shadow: 0 0 0 5px #d9a400, 0 0 0 7px #f3d36b, 0 0 0 12px var(--room-ink), 0 6px 12px #00000033; }
   .answers.revealed button:not(.right) { opacity: 0.35; }
+  /* 50/50: the two wrong answers it took away. */
+  .answers button.gone { opacity: 0.12 !important; pointer-events: none; filter: grayscale(1); }
+  /* The buffs this player has on this question, next to the question number. */
+  #mybuffs { display: flex; gap: 6px; }
+  #mybuffs span { background: var(--room-ink); color: #fff; border-radius: 9px; padding: 1px 8px; font-size: 12px; opacity: 1; }
   /* What the phone shows at each step (data-step on #playing): only the question while it's read (no answers yet),
      and "Look at the TV" while nothing happens on the phone (the box toss, the reveal, the tally). */
   #lookTv { display: none; margin: auto; font-size: 32px; font-weight: 800; text-align: center; }
@@ -149,7 +154,7 @@
   </section>
 
   <section id="playing" hidden>
-    <div class="qhead"><span id="qnum"></span><span id="qcat"></span></div>
+    <div class="qhead"><span id="qnum"></span><span id="qcat"></span><span id="mybuffs"></span></div>
     <div class="timer"><div id="timerBar"></div></div>
     <p id="qtext"></p>
     <div class="answers" id="answers"></div>

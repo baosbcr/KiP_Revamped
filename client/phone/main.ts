@@ -150,6 +150,7 @@ function buildAnswers(g: GameView) {
     const tag = document.createElement('span');
     tag.className = 'tag';
     b.append(shape, text, tag); // the words as a bare text node: Nibblers eats into it
+    if (g.fifty?.[me!.id]?.includes(i)) b.classList.add('gone');
     b.onclick = e => {
       if (Date.now() < timedOut) return; // a bomb went off (its cover blocks taps too)
       if (freeze.hit(b, e)) return; // the ice takes the tap until it shatters
@@ -205,6 +206,14 @@ function renderGame(state: RoomState, g: GameView) {
   void wearDebuffs(g, g.debuffs[id] ?? {});
   $('qnum').textContent = `Question ${g.index + 1} of ${g.total}`;
   $('qcat').textContent = g.category;
+  // The buffs this player has on (a hint they're working; the TV shows the boxes).
+  const b = g.buffs[id] ?? {}, chips = [b.doubler && '×2 Doubler', b.fifty && '50/50', b.bet && 'Bet placed',
+    g.parties && `Points Party${g.parties > 1 ? ` ×${g.parties}` : ''}`].filter((x): x is string => !!x);
+  const on = g.step === 'boxes' ? [] : chips;
+  if ($('mybuffs').dataset.on !== on.join()) {
+    $('mybuffs').dataset.on = on.join();
+    $('mybuffs').replaceChildren(...on.map(t => Object.assign(document.createElement('span'), { textContent: t })));
+  }
   $('qtext').textContent = g.question;
   paintAnswers(g);
 
@@ -258,7 +267,7 @@ async function wearDebuffs(g: GameView, on: Debuffs) {
   const step = g.step, dogs = on.bomble ?? 0;
   if ((step === 'boxes' || step === 'read') && dogs && !barking && barkTimer === undefined) {
     // The dogs bark from when their box pops on the TV (right away on a reload into the read).
-    const popAt = g.stepStartedAt + popStartMs(g.throws.length, g.tour.length) + POP_APPLY_MS;
+    const popAt = g.stepStartedAt + popStartMs(g.throws, g.tour.length) + POP_APPLY_MS;
     const wait = step === 'boxes' ? Math.max(0, popAt - (Date.now() + clockOffset)) : 0;
     const index = g.index;
     loadBombs();

@@ -159,6 +159,13 @@ question pays two parts:
     last place −41. A fast right answer (2 s) earns the leader +202 and last place +404, plus rank points.
 - **Buffs on top** of each question's total: Points Doubler doubles it, negatives included. A Bet adds the bet-on
   player's total, which can be negative. Points Party adds a bonus to everyone who answered right.
+  - As built (2026-12-16, my suggested numbers): Doubler adds rank + speed again. The doubler and **each** Points Party add
+    place + speed again (João, 2026-12-16): 0 and -60 with a party is another -60 per party. A Bet adds what the bet-on player made **including their buffs but
+    before bets**, so bets don't feed on each other; betting on yourself is allowed. Bet and Points Party need 3+
+    players, as in KiP.
+  - The tally shows each buff as **its own clock**, after place and speed: DOUBLER gold, PARTY violet (at 0 for those
+    who answered wrong), BET green with the bet-on player's name ("BET SELF" on yourself). A turn is 0.85 s longer per
+    extra clock. **A negative merged total turns its clock red** (João, 2026-12-16).
 - **Decided 2026-12-16** (João): **last place is the lowest connected player**, so a dropout on 0 doesn't make
   everyone's range harsh; **no answer costs nothing** (0); **totals can go negative**. Equal answer times share the
   better place (my default).

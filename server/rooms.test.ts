@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Rooms, RoomError, cleanName } from './rooms.ts';
-import { ANSWER_MS, MAX_PLAYERS, REVEAL_MS, TALLY_EACH_MS, TALLY_END_MS, tallyOrder } from '../shared/protocol.ts';
-import { ALL_IN_BEAT_MS, scoreQuestion, type Question } from './game.ts';
+import { ANSWER_MS, MAX_PLAYERS, REVEAL_MS, TALLY_EACH_MS, TALLY_END_MS, groupsOf, tallyOrder, type Debuff, type Gain } from '../shared/protocol.ts';
+import { ALL_IN_BEAT_MS, scoreQuestion, withBuffs, type Buffs, type Question } from './game.ts';
 import { fromPack, shuffle, toQuestion } from './questions.ts';
 import type { Room, Player } from './rooms.ts';
 
@@ -325,6 +325,7 @@ test('random powers: each player throws one random debuff at an opponent, and th
   const clock = { t: 1_000 };
   const rooms = new Rooms(() => clock.t);
   rooms.randomPowers = true;
+  rooms.powerPool = ['bomble', 'gloop', 'freeze', 'nibblers'];
   const room = rooms.create();
   const a = rooms.join(room.code, 'A').player;
   const b = rooms.join(room.code, 'B').player;
@@ -336,8 +337,48 @@ test('random powers: each player throws one random debuff at an opponent, and th
   assert.equal(view.throws.length, 2);
   for (const t of view.throws) {
     assert.notEqual(t.from, t.to);
-    assert.equal(view.debuffs[t.to][t.power]! >= 1, true);
+    assert.equal(view.debuffs[t.to][t.power as Debuff]! >= 1, true);
   }
   assert.deepEqual(view.answers, ['', '', '', '']);
   assert.throws(() => rooms.answer(room, a.id, 0, 0), /Too late/); // nothing to answer during the boxes
+});
+
+test('buffs: the doubler and each party add place + speed again, a bet takes what its player made', () => {
+  const base = new Map<string, Gain>([
+    ['a', { rank: 300, speed: 400, total: 700 }],
+    ['b', { rank: 0, speed: -200, total: -200 }],
+    ['c', { rank: 250, speed: 100, total: 350 }],
+    ['d', { rank: 0, speed: 0, total: 0 }], // didn't answer
+  ]);
+  const out = withBuffs(base, new Map<string, Buffs>([['b', { doubler: true }], ['d', { bet: 'a' }], ['c', { bet: 'c' }]]),
+    2, new Set(['a', 'b', 'c']), new Set(['a', 'c']));
+  assert.deepEqual(out.get('a'), { rank: 300, speed: 400, party: [700, 700], total: 2100 });
+  assert.deepEqual(out.get('b'), { rank: 0, speed: -200, doubler: -200, party: [-200, -200], total: -800 });
+  assert.deepEqual(out.get('c'), { rank: 250, speed: 100, party: [350, 350], bet: 1050, betOn: 'c', total: 2100 });
+  assert.deepEqual(out.get('d'), { rank: 0, speed: 0, bet: 2100, betOn: 'a', total: 2100 });
+  assert.deepEqual(tallyOrder(Object.fromEntries(out), ['a', 'b', 'c', 'd']), ['a', 'c', 'd', 'b']);
+  assert.deepEqual(groupsOf(out.get('c')!), [2, 3]);
+  assert.deepEqual(groupsOf(out.get('a')!), [2, 2]);
+});
+
+test('random buffs: 50/50 hides two wrong answers, bets stay secret until the reveal, parties need 3 players', () => {
+  const clock = { t: 1_000 };
+  const rooms = new Rooms(() => clock.t);
+  rooms.randomPowers = true;
+  rooms.powerPool = ['fifty', 'bet', 'party'];
+  const room = rooms.create();
+  const ps = ['A', 'B', 'C'].map(n => rooms.join(room.code, n).player);
+  for (const p of ps) lockIn(rooms, room, p);
+  rooms.start(room, [Q(), Q()]);
+  let view = rooms.publicState(room, '').game!;
+  assert.equal(view.throws.length, 3);
+  for (const t of view.throws) assert.equal(t.from, t.to); // buffs land at the owner's feet: a bet's box doesn't say on whom
+  assert.equal(view.fifty, undefined); // not before the answers show
+  assert.equal(JSON.stringify(view).includes('betOn'), false);
+  while (view.step !== 'question') { clock.t = room.game!.stepEndsAt; rooms.tick(room); view = rooms.publicState(room, '').game!; }
+  for (const [, gone] of Object.entries(view.fifty ?? {})) {
+    assert.equal(gone.length, 2);
+    assert.equal(gone.includes(0), false); // Q()'s right answer is 0
+  }
+  assert.equal(view.parties, view.throws.filter(t => t.power === 'party').length);
 });

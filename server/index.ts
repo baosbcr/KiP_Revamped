@@ -80,11 +80,14 @@ if (!isProd) app.get('/dev/debuff', (req, res) => {
 });
 
 // Random Power Plays each question (dev only, on by default there): GET /dev/powers?random=0 turns them off for
+// (and ?only=bet,party draws just those)
 // games started after, random=1 back on. Plain GET reads it.
 rooms.randomPowers = !isProd;
 if (!isProd) app.get('/dev/powers', (req, res) => {
   if (req.query.random === '0' || req.query.random === '1') rooms.randomPowers = req.query.random === '1';
-  res.set('Cache-Control', 'no-store').json({ random: rooms.randomPowers });
+  // only=doubler,party: draw just these, for games started after (only= alone: all of them again).
+  if (typeof req.query.only === 'string') rooms.powerPool = req.query.only.split(',').filter(Boolean) as typeof rooms.powerPool;
+  res.set('Cache-Control', 'no-store').json({ random: rooms.randomPowers, only: rooms.powerPool });
 });
 
 // Sensor check for any phone browser (dev only): open /dev/sensors on the phone over https, read what it sent

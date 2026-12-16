@@ -15,12 +15,18 @@ const caseGeo = new RoundedBoxGeometry(CLOCK_W, CLOCK_H, CLOCK_D, 4, 0.075);
  * Case colours: each part of the points has its own look (João, 2026-12-16): white for the absolute part (place), black
  * for the relative one (speed), the original cream for the merged points.
  */
-export type ClockLook = 'white' | 'black' | 'cream';
+export type ClockLook = 'white' | 'black' | 'cream' | 'gold' | 'violet' | 'green';
 const LOOKS: Record<ClockLook, { body: number; trim: number; caption: string }> = {
   white: { body: 0xf7f7f4, trim: 0xd9d9d4, caption: '#7a7a74' },
   black: { body: 0x242220, trim: 0x111010, caption: '#b9b0a0' },
   cream: { body: 0xefe6d2, trim: 0xcdbf9f, caption: '#6d6250' },
+  // The buffs' own clocks (a suggestion, 2026-12-16): Doubler gold, Points Party violet, Bet green.
+  gold: { body: 0xe2b23c, trim: 0xb3862a, caption: '#5c4210' },
+  violet: { body: 0x8a5cd6, trim: 0x6640a8, caption: '#efe4ff' },
+  green: { body: 0x4fa86a, trim: 0x357a4b, caption: '#e6f7ea' },
 };
+/** A negative merged total turns the case red (João, 2026-12-16). */
+const redMat = new THREE.MeshStandardMaterial({ color: 0xd23a32, roughness: 0.5 });
 const mats = Object.fromEntries(Object.entries(LOOKS).map(([k, l]) => [k, {
   body: new THREE.MeshStandardMaterial({ color: l.body, roughness: k === 'black' ? 0.4 : 0.55 }),
   trim: new THREE.MeshStandardMaterial({ color: l.trim, roughness: 0.6 }),
@@ -34,6 +40,8 @@ export class AlarmClock {
   private captionTex: THREE.CanvasTexture;
   private text = '';
   private dim = false;
+  private body!: THREE.Mesh;
+  private caseMat!: THREE.Material;
 
   constructor(caption: string, look: ClockLook = 'cream') {
     const { body: caseMat, trim: trimMat } = mats[look];
@@ -43,6 +51,8 @@ export class AlarmClock {
     this.tex.colorSpace = THREE.SRGBColorSpace;
     this.tex.anisotropy = 4;
     const body = new THREE.Mesh(caseGeo, caseMat);
+    this.body = body;
+    this.caseMat = caseMat;
     // The window: unlit, so the digits glow whatever the light. It sits high, with the caption under it.
     const fw = CLOCK_W * 0.84, fh = fw * (h / w);
     const face = new THREE.Mesh(new THREE.PlaneGeometry(fw, fh), new THREE.MeshBasicMaterial({ map: this.tex, toneMapped: false }));
@@ -55,6 +65,9 @@ export class AlarmClock {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.letterSpacing = '4px';
+    // Longer captions (BET and a name) shrink to fit.
+    const size = Math.min(28, Math.floor(28 * 236 / Math.max(1, ctx.measureText(caption.toUpperCase()).width)));
+    ctx.font = `800 ${size}px system-ui, sans-serif`;
     ctx.fillText(caption.toUpperCase(), 128, 21);
     this.captionTex = new THREE.CanvasTexture(cap);
     this.captionTex.colorSpace = THREE.SRGBColorSpace;
@@ -80,6 +93,11 @@ export class AlarmClock {
     drawReadout(this.canvas, text, CELLS, { dim }); // all seven segments per digit, unlit ones faint
     this.tex.needsUpdate = true;
     return changed;
+  }
+
+  /** Red case (a negative total), or back to its own colour. */
+  red(on: boolean) {
+    this.body.material = on ? redMat : this.caseMat;
   }
 
   dispose() {

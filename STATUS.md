@@ -55,8 +55,26 @@ boxes don't exist in the game yet. Open: nameplates sit over the boxes; Nibblers
 Question stage). The TV tosses the boxes in a close-up, pops them, shows the players and the question while they read
 and answer (no trays), and pans out to the 2×2 trays at time-up, where frozen players' ice shatters. The phone shows
 "Look at the TV" during the toss, reveal and tally (no right/wrong), only the question while it's read, then the answers
-with their debuffs already on. Until the pick screen exists, every player throws one random debuff at an opponent each
-question; **`/dev/powers?random=0`** turns that off for games started after (on by default in dev). Gloop now clears a
+with their debuffs already on. Until the pick screen exists, every player throws one random Power Play each question
+(all nine now, 2026-12-16: debuffs and Double Trouble at an opponent, Doubler / 50/50 / Bet on themselves, Points Party
+for the table); **`/dev/powers?random=0`** turns that off for games started after (on by default in dev), and
+**`?only=bet,party`** draws just those (`?only=` for all again). Buff boxes land at their owner's feet and pop with the
+rest; a Points Party box opens into a disco ball hovering beside its thrower, winched up out of the picture once the
+toss is over, and lowered back over the trays for the tally with sweeping, strobing coloured spots (Bomble's dog planes
+swerve round a ball in their way); Double
+Trouble is one box that pops into two debuffs. The phone greys out 50/50's two answers and shows the player's buffs
+next to the question number. The tally adds a clock per buff, and a negative total's clock turns red. The trays are
+about 2.2× bigger (7.6 × 6), the answer printed in the middle with its shape under it in a rounded box, and players
+stand at seeded semi-random spots round it (never on it, in front of it, or right behind someone). The trays are there
+from the read on but out of the picture: the answering shot looks down on the players with their feet just above the
+score strip, the landing strip a bit further back. The box toss has no trays (a separate place). Answering is framed like the toss, with plenty of floor in front: the landing
+strip is 12 m behind the trays, so at time-up the players run there, and the trays shot frames just the grid.
+Tally turns (shared `turnPlan`): place and speed merge into one clock (red when negative); then every buff clock pops
+in one at a time (doubler gold, one lilac per Points Party, bet green) and they merge into a buff total; that merges
+into place + speed. The doubler and each Points Party add place + speed again (0 and -60 with a party: another -60).
+Buff boxes at the feet burst in their own cloud at the pop. **TV lab** (dev only): **`/tv.html?lab`** runs a whole game in the page with the server's own game logic and made-up
+players who answer by themselves, no room and no bots. Its panel sets the number of players and the Power Plays drawn,
+skips to the next step or holds the current one; `window.__lab` drives it from the console. Gloop now clears a
 coat per pass without lifting the finger. Bomble's dogs bark on the phone from the pop to the drop only. Played through
 with a bot and a real phone over USB tethering. Open: name tags sit over held boxes; with
 USB tethering on, the TV's join address switches to the USB one, which Wi-Fi guests can't reach.

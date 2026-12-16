@@ -2,7 +2,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import * as G from './game.ts';
 import {
-  MASK_MAX_CHARS, MAX_PLAYERS, MIN_PLAYERS, NAME_MAX, PLAYER_COLORS, type Debuffs, type Phase, type RoomState,
+  MASK_MAX_CHARS, MAX_PLAYERS, MIN_PLAYERS, NAME_MAX, PLAYER_COLORS, type Debuffs, type Phase, type Power, type RoomState,
 } from '../shared/protocol.ts';
 
 const MASK_DATA_URL = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
@@ -49,6 +49,8 @@ export class Rooms {
 
   /** Every player throws a random Power Play each question, until the pick screen exists (dev turns it on). */
   randomPowers = false;
+  /** Dev only: random powers drawn only from these (all when empty). */
+  powerPool: Power[] = [];
   constructor(private now: () => number = Date.now) {}
 
   create(): Room {
@@ -164,7 +166,7 @@ export class Rooms {
     this.checkStart(room);
     if (!questions.length) throw new RoomError('No questions to play.');
     room.phase = 'playing';
-    room.game = G.newGame(questions, room.players.map(p => p.id), this.now(), { randomPowers: this.randomPowers });
+    room.game = G.newGame(questions, room.players.map(p => p.id), this.now(), { randomPowers: this.randomPowers, powerPool: this.powerPool });
   }
 
   answer(room: Room, playerId: string, index: unknown, choice: unknown): void {
