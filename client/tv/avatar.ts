@@ -4,12 +4,15 @@ import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { CharacterFx, patchFx, type Condition } from './effects.ts';
+import { Nibblers, tvRatsFor } from './rats.ts';
 
 const GEAR = /Shield|Sword|Helmet|Cape/;
 const TINTED = /_(Body|ArmLeft|ArmRight|LegLeft|LegRight)$/;
 const LOOPING = /Idle|Walking|Running|ing$/;
 export const IDLE = 'Unarmed_Idle';
 const WALK = 'Walking_A';
+/** The walk clip's own pace, in character heights a second, at which the feet don't slide (by eye). */
+const WALK_PACE = 0.75;
 const TURN_RATE = 10; // how fast they turn to face where they're going (per second)
 
 /**
@@ -65,7 +68,7 @@ export class Avatar {
   readonly fx: CharacterFx;
   readonly height: number;
   private mixer: THREE.AnimationMixer;
-  private actions = new Map<string, THREE.AnimationAction>();
+  readonly actions = new Map<string, THREE.AnimationAction>();
   private current?: THREE.AnimationAction;
   private queue: string[] = [];
   private tinted: THREE.MeshStandardMaterial[] = [];
@@ -151,9 +154,18 @@ export class Avatar {
       if (arrive.length) this.play(...(arrive as [string, ...string[]]));
       return;
     }
+    const walking = !!this.target;
     this.target = to;
     this.speed = Math.min(4, Math.max(1.2, dist / seconds));
-    this.play(WALK);
+    if (!walking) {
+      this.play(WALK);
+      // Everyone starts on a different foot, so a crowd walking off together doesn't march in step.
+      const walk = this.actions.get(WALK);
+      if (walk) walk.time = Math.random() * walk.getClip().duration;
+    }
+    // Steps match the speed (João, 2026-12-16: further walkers looked like they slid with the same steps).
+    const walk = this.actions.get(WALK);
+    if (walk) walk.timeScale = Math.min(2.2, Math.max(0.6, this.speed / (this.height * WALK_PACE)));
   }
 
   get walking() { return !!this.target; }
@@ -234,6 +246,16 @@ export class Avatar {
   popBoxes(contents: Condition[]) { this.fx.pop(contents); }
   /** Puts a condition on them, or takes it off with 0. Conditions combine. */
   setCondition(c: Condition, stacks = 1) { this.fx.set(c, stacks); }
+
+  private rats?: Nibblers;
+  /** Nibblers: rats at their feet (more with more stacks); 0 sends them scattering. */
+  setRats(stacks: number) {
+    if (stacks <= 0) { this.rats?.scatter(); return; }
+    const scene = this.root.parent;
+    if (!scene) return;
+    this.rats ??= new Nibblers(scene, this.root, this.height, 'derpconga');
+    if (this.rats.count !== tvRatsFor(stacks)) this.rats.set(tvRatsFor(stacks));
+  }
   /** The move to the question: Bomble's planes let go of their nukes (they land on the phone). */
   dropBombs() { return this.fx.dropBombs(); }
 
@@ -269,8 +291,13 @@ export class Avatar {
     const r = this.root.rotation;
     const diff = Math.atan2(Math.sin(this.facing - r.y), Math.cos(this.facing - r.y));
     r.y += diff * Math.min(1, dt * TURN_RATE);
-    this.mixer.update(dt * this.fx.timeScale);
+    this.mixer.update(dt);
     this.fx.update(dt);
+    if (this.rats) {
+      // Round the ice only once it reaches down to them (more Freeze stacks); otherwise they're at the legs.
+      this.rats.minR = this.fx.frozen && this.fx.iceBottom < this.height * 0.2 ? this.fx.iceRadius : this.height * 0.12;
+      this.rats.update(dt);
+    }
   }
 
   dispose() { this.label.remove(); this.pop.parentElement?.remove(); this.mixer.stopAllAction(); this.maskFront.map?.dispose(); this.fx.dispose(); }

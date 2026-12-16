@@ -106,6 +106,10 @@ thrown and exploded → question → reveal] × N
     stay visible and nobody can copy.
   - Boxes happen on the landing strip, in close-up, before the question. The debuffs' visible outcomes on the
     characters stay visible all through the question.
+  - **Players stand 3 m apart on the strip** (João, 2026-12-16), so the toss and the close-ups don't crowd. A longer
+    row (more players) moves back from the stage so the shot still fits it; the fog moves back with the camera.
+  - **Walking**: the steps match each player's speed (whoever walks further takes quicker steps), and everyone starts
+    on a different foot, so a crowd doesn't march in step.
   - **Each question runs: boxes → read → answer → reveal → tally** (João, 2026-12-16, replacing "answers appear with
     the question"). **Boxes**: the close-up toss, only when someone has Power Plays coming. **Read**: the camera
     pulls back to the players and the question; no answers anywhere (no trays on the TV, only the question on the
@@ -268,8 +272,10 @@ plays a debuff's background sound, the kind that belongs to what's on screen (Bo
 calls for attention: barks, whistles, stings and the like go to the affected player's phone. The TV will have a lot
 going on at once (host, music, the question, every player's debuffs), so it mustn't crowd up. Every debuff follows this.
 Happens on the question stage's landing strip, right after everyone lands, **in a close-up on the players only**: the
-trays and the question aren't in view, which leaves the whole screen for the chaos. Once everything has been delivered
-and exploded, the camera pulls back to the players and the question (the read step; the trays only come at time-up,
+trays and the question aren't in view, which leaves the whole screen for the chaos. The throws come 1.2 s apart and
+fly for 1 s (slowed down, João 2026-12-16). **Once the last box lands, the camera visits each player in turn**, left to
+right, about a second each with a quick pan between (face, boxes and all: "see the memes in all their glory"), then
+pans back out and the host pops every stack at once. Once everything has been delivered and exploded, the camera pulls back to the players and the question (the read step; the trays only come at time-up,
 above).
 - **Boxes are big (at least head-sized) and heavy.** The target holds them up and has to balance them; the face stays
   visible below the stack.
@@ -296,7 +302,24 @@ above).
      is covered. The boxes vanish inside it, and when the smoke fades the player is revealed already affected.
    - **Conditions combine**: they all have to work on the same character at once. A frozen player still vibrates
      (Big Shak), spins (Dizzy Wizzy) and glitches (Sike!), ice block and all.
-   - **Freeze**: the character is encased in an ice block.
+   - **Freeze**: the character is encased in ice: a snug, round column (João, 2026-12-16; it was a box), so the
+     Nibblers' rats can circle it without cutting into it. **It covers their top half, and each extra stack reaches
+     further down: 2 a third of the way up, 3 below the knees, 4 the full column.** On this chibi build, 1 stack only
+     catches the head, 2 the arms, 3 everything but the feet, 4 everything. **Only the bones inside are stuck**: as the ice slides down over them, each bone
+     it reaches keeps the pose it had, and the rest goes on animating (a head-only freeze still gesticulates). The
+     torso can still move and the ice follows the chest, with only a little of its tilt so it stays near upright; a
+     full column (4) stands dead straight. Free arms don't go into the ice: hands stop against it. **At ×1 the hands feel out
+     the ice**: the arms are too short for its sides, so fists up against its underside (the whole fist stays out of the
+     ice), each hand on its own side, roughly mirroring the other, slowly sliding round with a soft lift and touch now and then (feeling it out,
+     not banging on it); elbows always bend
+     naturally, down and out, never at full stretch. The ice
+     is frosted and see-through (no glassy refraction, which gave odd reflections). The frost tint is
+     only on the part inside the ice. **Freeze ×3 topples**: top-heavy on little feet, they sway, then the sway builds
+     and over they go, forward or back, or sideways where there's room (the row's ends; the lying column would otherwise
+     reach the next player's ice), with the free feet
+     stepping to catch it and failing. **Once down they stay down** until the ice comes off, feet kicking now and then. **Past 4 stacks (rare)**: a snowy cap
+     on top and a little prop, a snowman or an ice sculpture, at random (placeholders made in code; we'll find better
+     ones). The rats keep outside the ice only once it's low enough to reach them.
      **On the phone** (2026-12-13): each answer card is in its own block of ice that you **tap to break**, then tap
      again to answer. The ice is see-through enough to read the words (thicker and frostier per stack, never hidden:
      that's Gloop's job) and textured like KiP's (deep patches, frosty rim, upright fracture lines, bubbles), drawn
@@ -312,7 +335,7 @@ above).
    - **A debuff lasts one question** (João, 2026-12-13): given between questions (or during one), it lands on the
      player's next question and comes off when that question ends. Bomble's plane shows on the TV, and its dogs bark
      on the phone, from the moment it's given until that question ends. The TV shows the debuffs on the character
-     during that question (Nibblers has no TV look yet).
+     during that question (Nibblers puts rats at their feet).
    - **Gloop**: gloopy green ink.
      **On the phone** (decided 2026-12-07, like KiP): flat green slime **fully covers every answer, even at one
      stack**, and you rub it off with your finger. It's flat, smooth goo with soft ragged edges, not splats.
@@ -368,9 +391,16 @@ above).
        ([434739](https://freesound.org/people/SvennSound/sounds/434739/)), cut off before the boom, quickened; it
        plays as the bombs drop onto the screen.
      - **Nothing muffles a bark**: the hum and whistle dip to a fifth while a dog barks, then come back.
-   - **Nibblers** (model picked 2026-12-07): Quaternius' low-poly Rat (CC0, [poly.pizza](https://poly.pizza/m/iltq5bVNaV)).
-     Not its own run cycle: we animate it in code, Nibblers-style but funny in its lack of effort (a slow waddle, a
-     half-hearted nibble, stopping to just sit there).
+   - **Nibblers**: a low-poly rat built in code (`client/tv/rats.ts`; the Quaternius Rat picked on 2026-12-07 was never
+     downloaded). Rigid, no bones: only the whole rat moves (waddles, hops, tips), funny in its lack of effort.
+     **On the TV** (João picked "Derpy conga", 2026-12-16, from five tried at `/rats.html`, dev only): rats at the
+     player's feet, 1 + stacks of them, from the read step to time-up. Mostly each rat for itself: its own pace and
+     way round the feet, its own stops, and its own interest in the player, which drifts (keen ones chew the shoe or
+     sit up and stare, bored ones hang further out and look elsewhere). Random spread round the feet, never on top of
+     each other. Strays hop off for a nibble of their own, startled hops, and the odd one tips over. Every 8-14 s they
+     fall into a herd for 5-9 s: one slow waddling train round the feet that stops to all turn in and nibble, reverses
+     and bumps (the bumped rat tips over). At time-up they scatter every which way in frantic hops and are gone in
+     under a second. The read shot was lowered to keep the floor round the feet in view.
      **On the phone** (2026-12-13, my suggestions to confirm): the letters are **already eaten when the question
      shows** (eaten live, fast readers would beat the rats), each gap left with a few crumbs. Spaces stay, so word
      lengths still show, and **every word keeps at least one letter**. Share eaten: 30% at one stack, then 45%, 55%,

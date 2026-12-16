@@ -7,11 +7,17 @@ import { ArenaStage, STAGE_WIDTH, STAGE_FRONT, WAIT_Z } from './arenas.ts';
 import { boxMesh, CONDITIONS, type Condition } from './effects.ts';
 import { speak, toggleMute } from './voice.ts';
 import {
-  ANSWER_MS, ARENAS, BOX_LAND_MS, MIN_PLAYERS, MAX_PLAYERS, THROW_FLIGHT_MS, THROW_GAP_MS,
+  ANSWER_MS, ARENAS, BOX_LAND_MS, MIN_PLAYERS, MAX_PLAYERS, THROW_FLIGHT_MS, THROW_GAP_MS, TOUR_EACH_MS, popStartMs, tossMs,
   type Debuff, type GameView, type PublicPlayer, type RoomState, type Throw,
 } from '../../shared/protocol.ts';
 
 const SPACING = 1.4;
+/**
+ * Between players waiting on the landing strip: well apart, so the toss and the tour's close-ups don't crowd (João,
+ * 2026-12-16). With more players the row gets longer, so it moves back from the stage to still fit the shot.
+ */
+const WAIT_SPACING = 3.0;
+const waitZ = (n: number) => WAIT_Z - Math.max(0, n * WAIT_SPACING - 9) * 0.45;
 /** Into the reveal: the walk takes this long, then the right arena lights up. */
 const WALK_S = 1.8;
 const LIGHT_DELAY_MS = 2_300;
@@ -65,7 +71,10 @@ const camTarget = new THREE.Vector3(), lookTarget = new THREE.Vector3();
  * What the camera frames: the lobby line-up; a close-up on the players on the landing strip for the box toss; the
  * players and the question while it's read (no trays, so no answers); or the whole stage with the trays.
  */
-type Shot = { kind: 'lineup'; n: number } | { kind: 'close'; n: number } | { kind: 'read'; n: number } | { kind: 'arenas' };
+type Shot = { kind: 'lineup'; n: number } | { kind: 'close'; n: number } | { kind: 'read'; n: number } | { kind: 'arenas' }
+  | { kind: 'focus'; id: string };
+/** How fast the camera chases its target (per second); quicker for the tour's little pans. */
+let camRate = 2;
 let shot: Shot = { kind: 'lineup', n: 0 };
 // Watched only from here: resize() frames the camera, which needs the character height and shot above.
 new ResizeObserver(resize).observe(stage);
@@ -81,10 +90,23 @@ function frame() {
     // The players on the landing strip, with room above their heads: for the boxes stacking up, or for the
     // question box, which covers the top of the picture while it's read.
     const read = shot.kind === 'read';
-    const width = Math.max(4.5, shot.n * Math.min(SPACING, 13 / Math.max(1, shot.n)) + 2) * (read ? 1.25 : 1);
+    const width = Math.max(4.5, shot.n * WAIT_SPACING + 1.5) * (read ? 1.15 : 1);
     const dist = Math.max(width / 2 / Math.tan(hfov / 2), charHeight * 4);
-    camTarget.set(0, charHeight * (read ? 1.2 : 1.1) + dist * 0.18, WAIT_Z + dist);
-    lookTarget.set(0, charHeight * (read ? 1.35 : 1.15), WAIT_Z);
+    // The read shot keeps the floor round their feet in view too, for the Nibblers' rats.
+    camTarget.set(0, charHeight * (read ? 1.6 : 1.1) + dist * 0.18, waitZ(shot.n) + dist);
+    lookTarget.set(0, charHeight * (read ? 1.05 : 1.15), waitZ(shot.n));
+  } else if (shot.kind === 'focus') {
+    // The tour: one player, face and boxes filling most of the picture.
+    const a = avatars.get(shot.id);
+    if (!a) return;
+    const { x, z } = a.root.position;
+    const top = Math.max(a.fx.nextBoxY, charHeight * 1.1);
+    const vfov = THREE.MathUtils.degToRad(camera.fov);
+    // Room above the top box for the name tag, and the feet in at the bottom.
+    const span = top + 0.9;
+    const dist = Math.max(span / 2 / Math.tan(vfov / 2), charHeight * 1.2 / Math.tan(hfov / 2));
+    camTarget.set(x, span * 0.45 + dist * 0.1, z + dist);
+    lookTarget.set(x, span * 0.45, z);
   } else {
     // Higher up and tilted down over the 2×2 grid, so every tray reads, with the landing strip at the back. The
     // question box covers the top of the picture.
@@ -197,14 +219,27 @@ function arenaSpots(state: RoomState, g: GameView) {
     const group = inArena(state, g, i);
     group.forEach((p, k) => spots.set(p.id, arenas.spot3(i, k, group.length)));
   }
-  const left = state.players.filter(p => !spots.has(p.id));
-  left.forEach((p, k) => spots.set(p.id, [lineX(k, left.length, Math.min(SPACING, 13 / Math.max(1, left.length))), WAIT_Z]));
+  // Who didn't answer stays where they were on the strip.
+  const strip = waitingSpots(state.players);
+  for (const p of state.players) if (!spots.has(p.id)) spots.set(p.id, strip.get(p.id)!);
   return spots;
 }
 
+/** Tells each player's effects how much free floor they have to each side (for Freeze ×3 falling over). */
+function setRoom(spots: Map<string, [number, number]>) {
+  const xs = [...spots.values()].map(([x]) => x);
+  for (const [id, [x]] of spots) {
+    const fx = avatars.get(id)?.fx;
+    if (!fx) continue;
+    const left = Math.min(Infinity, ...xs.filter(o => o < x - 1e-3).map(o => x - o));
+    const right = Math.min(Infinity, ...xs.filter(o => o > x + 1e-3).map(o => o - x));
+    fx.room = { left, right };
+  }
+}
+
 function waitingSpots(players: PublicPlayer[]) {
-  const spacing = Math.min(SPACING, 13 / Math.max(1, players.length));
-  return new Map(players.map((p, i) => [p.id, [lineX(i, players.length, spacing), WAIT_Z] as [number, number]]));
+  const spacing = WAIT_SPACING;
+  return new Map(players.map((p, i) => [p.id, [lineX(i, players.length, spacing), waitZ(players.length)] as [number, number]]));
 }
 
 function lightUp(state: RoomState, g: GameView, animate: boolean) {
@@ -235,7 +270,8 @@ function renderGame(state: RoomState, g: GameView) {
   // and showing the trays would give the tiles away. Time-up (reveal on): the camera pans out to the trays.
   const before = g.step === 'boxes' || g.step === 'read';
   const answering = before || g.step === 'question';
-  shot = g.step === 'boxes' ? { kind: 'close', n } : answering ? { kind: 'read', n } : { kind: 'arenas' };
+  if (!(g.step === 'boxes' && toss?.touring)) shot = g.step === 'boxes' ? { kind: 'close', n } : answering ? { kind: 'read', n } : { kind: 'arenas' };
+  if (g.step !== 'boxes') camRate = 2;
   arenas.show(!answering);
   $('qnum').textContent = `Question ${g.index + 1} of ${g.total} · ${g.category}`;
   $('qtext').textContent = g.question;
@@ -246,6 +282,7 @@ function renderGame(state: RoomState, g: GameView) {
   if (before && key !== staged) {
     // Back on the landing strip for the next question (or there already).
     const spots = waitingSpots(state.players);
+    setRoom(spots);
     for (const p of state.players) {
       const a = avatars.get(p.id)!;
       const [x, z] = spots.get(p.id)!;
@@ -255,7 +292,7 @@ function renderGame(state: RoomState, g: GameView) {
   }
   if (g.step === 'boxes' && key !== staged) {
     clearConditions(state);
-    if (fresh) startToss(g.throws, waitingSpots(state.players), g.stepStartedAt);
+    if (fresh) startToss(g.throws, waitingSpots(state.players), g.stepStartedAt, g.tour);
   }
   if (g.step === 'read' && key !== staged) {
     endToss();
@@ -306,9 +343,12 @@ function renderGame(state: RoomState, g: GameView) {
 const LABEL: Record<Debuff, string> = { bomble: 'Bomble', gloop: 'Gloop', freeze: 'Freeze', nibblers: 'Nibblers' };
 const isCondition = (d: Debuff): d is Debuff & Condition => (CONDITIONS as string[]).includes(d);
 interface Flying { t: Throw; mesh: THREE.Mesh; ground: THREE.Vector3; dropAt: number; throwAt: number; thrown: boolean; landed: boolean }
-let toss: { start: number; items: Flying[]; held: Map<string, string[]>; popAt: number; popped: boolean } | undefined;
+let toss: {
+  start: number; items: Flying[]; held: Map<string, string[]>; popAt: number; popped: boolean;
+  tour: string[]; tourAt: number; touring: boolean; // the camera's visit to each player, after the last box lands
+} | undefined;
 
-function startToss(throws: Throw[], spots: Map<string, [number, number]>, stepStartedAt: number) {
+function startToss(throws: Throw[], spots: Map<string, [number, number]>, stepStartedAt: number, tour: string[]) {
   endToss();
   const perOwner = new Map<string, Throw[]>();
   for (const t of throws) perOwner.set(t.from, [...(perOwner.get(t.from) ?? []), t]);
@@ -325,7 +365,12 @@ function startToss(throws: Throw[], spots: Map<string, [number, number]>, stepSt
     scene.add(mesh);
     return { t, mesh, ground, dropAt: 0.15 + Math.random() * 0.5, throwAt: (BOX_LAND_MS + i * THROW_GAP_MS) / 1000, thrown: false, landed: false };
   });
-  toss = { start: stepStartedAt, items, held: new Map(), popAt: (BOX_LAND_MS + throws.length * THROW_GAP_MS + THROW_FLIGHT_MS) / 1000, popped: false };
+  // The tour goes left to right along the strip.
+  const order = [...tour].sort((a, b) => (spots.get(a)?.[0] ?? 0) - (spots.get(b)?.[0] ?? 0));
+  toss = {
+    start: stepStartedAt, items, held: new Map(), popAt: popStartMs(throws.length, tour.length) / 1000, popped: false,
+    tour: order, tourAt: tossMs(throws.length) / 1000, touring: false,
+  };
 }
 
 function endToss() {
@@ -365,6 +410,19 @@ function updateToss() {
       to.setBoxes(labels, true);
     }
   }
+  // The tour: a quick pan to each player in turn, then back out for the pop.
+  const k = Math.floor((t - toss.tourAt) / (TOUR_EACH_MS / 1000));
+  if (t >= toss.tourAt && k < toss.tour.length) {
+    toss.touring = true;
+    camRate = 8;
+    if (shot.kind !== 'focus' || shot.id !== toss.tour[k]) shot = { kind: 'focus', id: toss.tour[k] };
+    frame(); // every frame: the stack can still be settling
+  } else if (toss.touring) {
+    toss.touring = false;
+    camRate = 3;
+    shot = { kind: 'close', n: toss.tour.length };
+    frame();
+  }
   if (!toss.popped && t >= toss.popAt) {
     // The host's button: every stack pops at once.
     toss.popped = true;
@@ -379,7 +437,7 @@ const shownScore = new Map<string, number>();
 let countAnim = 0;
 /**
  * Debuffs on the characters (DESIGN.md, Power Plays), from the read step to time-up (the box pop puts them on in
- * the toss). Nibblers has no TV look yet.
+ * the toss). Nibblers puts rats at their feet.
  */
 function wearDebuffs(state: RoomState, g: GameView) {
   for (const p of state.players) {
@@ -389,11 +447,15 @@ function wearDebuffs(state: RoomState, g: GameView) {
     a.setCondition('freeze', on.freeze ?? 0);
     a.setCondition('gloop', on.gloop ?? 0);
     a.setCondition('bomble', on.bomble ?? 0);
+    a.setRats(on.nibblers ?? 0);
   }
 }
 
 function clearConditions(state: RoomState) {
-  for (const p of state.players) for (const c of ['freeze', 'gloop', 'bomble'] as const) avatars.get(p.id)?.setCondition(c, 0);
+  for (const p of state.players) {
+    for (const c of ['freeze', 'gloop', 'bomble'] as const) avatars.get(p.id)?.setCondition(c, 0);
+    avatars.get(p.id)?.setRats(0); // the rats scatter
+  }
 }
 
 function renderScores(state: RoomState, g: GameView, countUp: boolean) {
@@ -536,12 +598,19 @@ renderer.setAnimationLoop(time => {
   updateToss();
   for (const a of avatars.values()) a.update(dt);
   arenas.update();
-  camera.position.lerp(camTarget, Math.min(1, dt * 2));
-  look.lerp(lookTarget, Math.min(1, dt * 2));
+  camera.position.lerp(camTarget, Math.min(1, dt * camRate));
+  look.lerp(lookTarget, Math.min(1, dt * camRate));
   camera.lookAt(look);
+  // The fog starts past whatever we're looking at, so a far-back shot (many players) doesn't sink into it.
+  const seen = camera.position.distanceTo(look);
+  (scene.fog as THREE.Fog).near = Math.max(18, seen + 6);
+  (scene.fog as THREE.Fog).far = Math.max(40, seen + 28);
   // The timer runs on the server's clock, the same one the phones use.
   const left = current?.game?.step === 'question' ? Math.max(0, answerEndsAt - (Date.now() + clockOffset)) : 0;
   bar.style.transform = `scaleX(${left / ANSWER_MS})`;
   renderer.render(scene, camera);
   labels.render(scene, camera);
 });
+
+// For poking at from the console in dev (camera checks): window.__tv.
+if (location.hostname === 'localhost') (window as unknown as { __tv: unknown }).__tv = { camera, avatars, get shot() { return shot; } };

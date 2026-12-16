@@ -7,7 +7,7 @@ import { freezeScreen } from './freeze.ts';
 import { nibblersScreen } from './nibblers.ts';
 import type { BombleScreen } from './bomble.ts';
 import {
-  ANSWER_MS, ARENAS, BOX_LAND_MS, PLAYER_COLORS, POP_APPLY_MS, THROW_FLIGHT_MS, THROW_GAP_MS,
+  ANSWER_MS, ARENAS, PLAYER_COLORS, POP_APPLY_MS, popStartMs,
   type Debuffs, type GameView, type RoomState,
 } from '../../shared/protocol.ts';
 
@@ -258,7 +258,7 @@ async function wearDebuffs(g: GameView, on: Debuffs) {
   const step = g.step, dogs = on.bomble ?? 0;
   if ((step === 'boxes' || step === 'read') && dogs && !barking && barkTimer === undefined) {
     // The dogs bark from when their box pops on the TV (right away on a reload into the read).
-    const popAt = g.stepStartedAt + BOX_LAND_MS + g.throws.length * THROW_GAP_MS + THROW_FLIGHT_MS + POP_APPLY_MS;
+    const popAt = g.stepStartedAt + popStartMs(g.throws.length, g.tour.length) + POP_APPLY_MS;
     const wait = step === 'boxes' ? Math.max(0, popAt - (Date.now() + clockOffset)) : 0;
     const index = g.index;
     loadBombs();

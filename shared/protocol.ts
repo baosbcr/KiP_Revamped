@@ -24,12 +24,22 @@ export const TALLY_MS = 4_000;
  * front of their owners, get thrown one after another onto their targets' heads, then all pop at once.
  */
 export const BOX_LAND_MS = 1_500;
-export const THROW_GAP_MS = 800;
-export const THROW_FLIGHT_MS = 700;
+// A bit slower than first built (João, 2026-12-16), so each throw reads.
+export const THROW_GAP_MS = 1_200;
+export const THROW_FLIGHT_MS = 1_000;
+/**
+ * After the last box lands, the camera visits each player in turn, quickly, to show off their face and the boxes on
+ * their head (João, 2026-12-16: "see the memes in all their glory"), then pans back out for the host's pop.
+ */
+export const TOUR_EACH_MS = 1_100;
+export const TOUR_OUT_MS = 900;
 export const POP_MS = 2_200;
 /** Into the pop, when the smoke has swallowed the boxes and what was inside comes out (the TV's POP.apply). */
 export const POP_APPLY_MS = 700;
-export const boxesMs = (throws: number) => BOX_LAND_MS + throws * THROW_GAP_MS + THROW_FLIGHT_MS + POP_MS;
+/** Into the box step: when the last box lands, and when the pop starts (after the tour of `players`). */
+export const tossMs = (throws: number) => BOX_LAND_MS + throws * THROW_GAP_MS + THROW_FLIGHT_MS;
+export const popStartMs = (throws: number, players: number) => tossMs(throws) + players * TOUR_EACH_MS + TOUR_OUT_MS;
+export const boxesMs = (throws: number, players: number) => popStartMs(throws, players) + POP_MS;
 /** Reading the question before the answers show: 3 s plus 0.2 s a word, at most 7 s. */
 export const readMs = (question: string) => Math.min(7_000, 3_000 + 200 * question.trim().split(/\s+/).length);
 /** A correct answer earns BASE_POINTS, plus up to SPEED_POINTS for answering fast. */
@@ -88,6 +98,8 @@ export interface GameView {
   next: Record<string, Debuffs>;
   /** This question's boxes, in throwing order (the boxes step plays them). */
   throws: Throw[];
+  /** Everyone in the game, in the order the camera visits them after the toss (DESIGN.md, box delivery). */
+  tour: string[];
 }
 
 export interface PublicPlayer {

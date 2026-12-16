@@ -94,7 +94,7 @@ function openQuestion(game: Game, index: number, now: number) {
   // Shuffled, so one player's boxes don't all fly in a row.
   for (let i = throws.length - 1; i > 0; i--) { const j = Math.floor(game.rng() * (i + 1)); [throws[i], throws[j]] = [throws[j], throws[i]]; }
   game.throws = throws;
-  if (throws.length) setStep(game, 'boxes', now, boxesMs(throws.length));
+  if (throws.length) setStep(game, 'boxes', now, boxesMs(throws.length, ids.length));
   else setStep(game, 'read', now, readMs(game.questions[index].question));
 }
 
@@ -205,5 +205,6 @@ export function view(game: Game, now: number): GameView {
     debuffs: Object.fromEntries(game.debuffs),
     next: Object.fromEntries(game.next),
     throws: game.throws,
+    tour: [...game.scores.keys()],
   };
 }

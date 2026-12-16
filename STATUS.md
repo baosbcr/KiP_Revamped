@@ -58,8 +58,31 @@ and answer (no trays), and pans out to the 2×2 trays at time-up, where frozen p
 with their debuffs already on. Until the pick screen exists, every player throws one random debuff at an opponent each
 question; **`/dev/powers?random=0`** turns that off for games started after (on by default in dev). Gloop now clears a
 coat per pass without lifting the finger. Bomble's dogs bark on the phone from the pop to the drop only. Played through
-with a bot and a real phone over USB tethering. Open: name tags sit over held boxes; Nibblers has no TV look; with
+with a bot and a real phone over USB tethering. Open: name tags sit over held boxes; with
 USB tethering on, the TV's join address switches to the USB one, which Wi-Fi guests can't reach.
+
+### Nibblers on the TV (2026-12-16)
+
+Rats at the player's feet for Nibblers (`client/tv/rats.ts`): low-poly and built in code, rigid, 1 + stacks of them.
+João picked "Derpy conga" from five behaviours tried side by side at **`/rats.html`** (dev only; stacks, walk and
+camera buttons): mostly each rat for itself with its own interest in the player, now and then a herd that trains round
+the feet and turns in to nibble. They show from the read step and scatter at time-up. The read shot now keeps the
+floor round the feet in view. Checked in a game with two bots at 16:9. Open: rats of two players standing close can
+overlap (no-stacking only works within one player's rats).
+
+### Toss tour, spacing, round ice (2026-12-16)
+
+Players stand 3 m apart on the landing strip; with more players the row moves back (and the fog with the camera). The
+toss is slower (throws 1.2 s apart, 1 s flights), and after the last box lands the camera visits each player for about a
+second, then pans out for the pop (`TOUR_EACH_MS`, `popStartMs`; the view's new `tour` lists who, so the server, TV and
+phone agree on when the pop is). Walk steps now match each player's speed and start out of step. Freeze's ice is a
+snug round column from the top down (1 stack the head, 4 the full body), only the bones inside it lock (the ice follows the chest, nearly
+upright; dead straight at 4), hands stop against it, the frost tint stops at its edge, ×1's hands feel the ice's underside, ×3 (ice below the knees) topples forward or back (sideways where there's room)
+with the feet failing to catch it and stays down, the ice is frosted instead of glassy,
+and past 4 stacks it wears a snow cap with a snowman or ice-crystal prop (code placeholders). Nibblers' rats keep outside the ice once it reaches
+them. The Nibblers lab has a **Freeze ×1–4 lineup** button and a picker for any animation (default: idle with the lock-in
+fiddle, as in a question). Open: name tags sit over the props, as over boxes. Checked on the TV with 4 and 8 bots at 16:9; the dev TV exposes
+`window.__tv` (camera, avatars, shot) on localhost for checks. The box step gets long with 8 players (about 24 s).
 
 ## Next
 1. Playtest the loop on real phones, then tune timings and the camera.
