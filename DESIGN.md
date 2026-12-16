@@ -124,6 +124,29 @@ grows with your score**: a leader who answers wrong is punished hard, a player w
 **It's a normal-round rule** (2026-12-06), not used in the special rounds or the finale. The cost curve is still to
 be tuned. Today the code scores a wrong answer 0.
 
+**The formula** (João's idea, 2026-12-13; the numbers and curves are my suggestions, to tune in playtests). Each
+question pays two parts:
+- **Rank points (absolute)**: a fixed award by your place among the right answers, fastest first (suggestion:
+  300, 250, 210, 180, 150, 120, 100, 80). Wrong or no answer: 0.
+- **Speed points (relative)**: each player has their own range **⟨lo, hi⟩**, and **the main scaler is your lead over
+  the last-place player**: the further ahead, the less you can win and the more you can lose. Suggestion:
+  `lead = min(1, (your score − last place's score) / 3000)`, `hi = 500 − 250 × lead`, `lo = −100 − 900 × lead`, so
+  last place plays for ⟨−100, 500⟩ and a runaway leader for ⟨−1000, 250⟩.
+  - **Answer time places you in that range**: a right answer in the positive part, a wrong one in the negative
+    part, further out the faster you answered. It's **not linear** (João's sketch): full weight for the first 0.5 s,
+    then a quick drop that flattens out. They're weighting functions, to tailor later.
+  - **Right**: `hi × right(t)`, with `right(t) = 1` up to 0.5 s, then `e^(−(t − 0.5) / 7)`, which drops to **near zero**
+    at the buzzer (2 s 81%, 5 s 53%, 10 s 26%, 15 s 13%, 20 s 6%).
+  - **Wrong**: `lo × wrong(t)`, **less forgiving**: `wrong(t) = 1` up to 0.5 s, then `0.3 + 0.7 × e^(−(t − 0.5) / 8)`
+    (2 s 88%, 5 s 70%, 10 s 51%, 15 s 41%, 20 s 36%).
+  - Examples: a fast wrong answer (2 s) costs the leader −880 but last place only −88. A slow wrong one (15 s) costs
+    last place −41. A fast right answer (2 s) earns the leader +202 and last place +404, plus rank points.
+- **Buffs on top** of each question's total: Points Doubler doubles it, negatives included. A Bet adds the bet-on
+  player's total, which can be negative. Points Party adds a bonus to everyone who answered right.
+- **Still open**: what counts as "last place" ("the bottom qualified", João: still connected, or something else);
+  what no answer costs (suggestion: like a wrong answer at 10 s, so silence is never safer than a late guess); ties
+  on the same answer time.
+
 ## Back to the wheel: trapdoors (2026-12-05)
 - After the tally, the floor tiles under the players (the answer trays, and the floor where anyone who didn't answer
   stands) **drop open like trapdoors**, and everyone falls through. They land on the wheel stage's platform from above.
@@ -268,6 +291,10 @@ and exploded, **the camera pans out** to reveal the trays, and the question star
      **Bomble's bombs** on top of all. With Gloop and Freeze together you rub the goo off first (90% of the card),
      then your taps reach the ice. A swipe wipes one coat at a time. **Once you've answered, the bombs go**: nothing
      left to guard (the barks and hum still wait for the question's end).
+   - **A debuff lasts one question** (João, 2026-12-13): given between questions (or during one), it lands on the
+     player's next question and comes off when that question ends. Bomble's plane shows on the TV, and its dogs bark
+     on the phone, from the moment it's given until that question ends. The TV shows the debuffs on the character
+     during that question (Nibblers has no TV look yet).
    - **Gloop**: gloopy green ink.
      **On the phone** (decided 2026-12-07, like KiP): flat green slime **fully covers every answer, even at one
      stack**, and you rub it off with your finger. It's flat, smooth goo with soft ragged edges, not splats.

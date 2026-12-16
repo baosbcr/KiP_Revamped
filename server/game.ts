@@ -1,7 +1,7 @@
 // The question loop: question → reveal → tally, once per question. Pure logic driven by a clock, so it can be
 // unit-tested. The server calls tick() when stepEndsAt passes, and on answers and drops.
 import {
-  ANSWER_MS, BASE_POINTS, REVEAL_MS, SPEED_POINTS, TALLY_MS, type GameView, type Step,
+  ANSWER_MS, BASE_POINTS, DEBUFFS, MAX_STACKS, REVEAL_MS, SPEED_POINTS, TALLY_MS, type Debuffs, type GameView, type Step,
 } from '../shared/protocol.ts';
 
 export interface Question {
@@ -26,6 +26,10 @@ export interface Game {
   gained: Map<string, number>;
   /** Totals, without this question's points until the tally step. */
   scores: Map<string, number>;
+  /** Debuffs on players for this question; they last one question. */
+  debuffs: Map<string, Debuffs>;
+  /** Debuffs given since, waiting for the next question. */
+  next: Map<string, Debuffs>;
 }
 
 /** After the last answer is in, a short beat so the last tap registers on the TV before the walk. */
@@ -35,6 +39,7 @@ export function newGame(questions: Question[], playerIds: string[], now: number)
   const game: Game = {
     questions, index: 0, step: 'question', questionStartedAt: now, answerEndsAt: 0, stepEndsAt: 0,
     answers: new Map(), gained: new Map(), scores: new Map(playerIds.map(id => [id, 0])),
+    debuffs: new Map(), next: new Map(),
   };
   openQuestion(game, 0, now);
   return game;
@@ -47,6 +52,24 @@ function openQuestion(game: Game, index: number, now: number) {
   game.answerEndsAt = game.stepEndsAt = now + ANSWER_MS;
   game.answers.clear();
   game.gained.clear();
+  game.debuffs = game.next; // what was given since lands now, for this question only
+  game.next = new Map();
+}
+
+/**
+ * Gives a player debuffs for the next question, added to any already waiting there (stacks, capped). Power Plays will
+ * call this; for now the dev route does.
+ */
+export function giveDebuffs(game: Game, playerId: string, give: Debuffs): Debuffs {
+  const d = { ...game.next.get(playerId) };
+  for (const k of DEBUFFS) {
+    const n = give[k];
+    if (typeof n !== 'number' || !Number.isInteger(n)) continue;
+    const v = Math.max(0, Math.min(MAX_STACKS, (d[k] ?? 0) + n));
+    if (v) d[k] = v; else delete d[k];
+  }
+  if (Object.keys(d).length) game.next.set(playerId, d); else game.next.delete(playerId);
+  return d;
 }
 
 /** Points for a correct answer given after elapsed ms: the full speed bonus at once, none at the buzzer. */
@@ -125,5 +148,7 @@ export function view(game: Game, now: number): GameView {
       gained: Object.fromEntries(game.gained),
     }),
     scores: Object.fromEntries(game.scores),
+    debuffs: Object.fromEntries(game.debuffs),
+    next: Object.fromEntries(game.next),
   };
 }

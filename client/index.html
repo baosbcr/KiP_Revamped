@@ -62,27 +62,40 @@
   #cropper label { width: min(100%, 420px); display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px; }
   #cropper input[type=range] { accent-color: var(--accent); }
   .crop-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: min(100%, 420px); }
-  /* ---- in game ---- */
-  #playing { display: grid; gap: 12px; }
+  /* ---- in game: landscape, the answers as the TV's trays (DESIGN.md, the phone lab's look) ---- */
+  body.game { padding: 8px 18px 6px; background: var(--room); color: var(--room-ink); height: 100dvh; overflow: hidden;
+              touch-action: manipulation; overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
+  body.game main { max-width: none; height: 100%; display: flex; flex-direction: column; gap: 6px; }
+  body.game h1, body.game #banner[hidden] { display: none; }
+  :root { --room: #bfe3c6; --room-ink: #1f3a27; }
+  #playing { display: flex; flex-direction: column; gap: 6px; flex: 1; min-height: 0; }
   #playing[hidden], #over[hidden] { display: none; }
-  .qhead { display: flex; justify-content: space-between; font-weight: 700; color: var(--muted); font-size: 15px; }
-  .timer { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
-  #timerBar { height: 100%; width: 100%; background: var(--me, var(--accent)); transform-origin: left; }
-  #qtext { margin: 0; font-size: 19px; font-weight: 650; }
-  .answers { display: grid; gap: 10px; }
-  .answers button { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 10px; text-align: left;
-                    min-height: 64px; padding: 10px 14px; border: 0; border-radius: 14px; background: var(--a);
-                    color: #fff; font: inherit; font-weight: 750; font-size: 18px; cursor: pointer;
-                    transition: opacity 0.2s, transform 0.15s, outline-color 0.2s; outline: 4px solid transparent;
-                    outline-offset: 2px; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35); }
-  .answers button .shape { font-size: 26px; text-align: center; }
-  .answers button:active { transform: scale(0.98); }
+  .qhead { display: flex; gap: 12px; align-items: center; font-weight: 700; font-size: 13px; opacity: .75; padding: 0 150px 0 44px; }
+  .timer { height: 5px; border-radius: 3px; background: #0001; overflow: hidden; margin: 0 6px; }
+  #timerBar { height: 100%; width: 100%; background: var(--room-ink); transform-origin: left; }
+  #qtext { margin: 0; font-size: 17px; font-weight: 800; padding: 0 6px; }
+  .answers { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 18px; flex: 1; min-height: 0; padding: 8px; }
+  .answers button { position: relative; border: 0; border-radius: 10px; font: 800 22px/1.1 system-ui, sans-serif; color: var(--room-ink);
+    background: radial-gradient(ellipse at 50% 40%, #fff 0 55%, #fff3e0); cursor: pointer; padding: 8px 40px;
+    box-shadow: 0 0 0 5px #d9a400, 0 0 0 7px #f3d36b, 0 6px 12px #00000026; transition: transform .15s, opacity .25s; }
+  .answers button:active { transform: scale(.97); }
+  .answers button .shape { position: absolute; left: 10px; top: 8px; width: 24px; height: 24px; border-radius: 50%; color: #fff;
+    display: grid; place-items: center; font-size: 13px; background: var(--a); }
+  .answers button .tag { position: absolute; right: 10px; top: 8px; font-size: 13px; }
   .answers.locked button { cursor: default; }
-  .answers.locked button:not(.mine) { opacity: 0.3; }
-  .answers button.mine { outline-color: var(--ink); }
-  .answers.revealed button:not(.right) { opacity: 0.3; }
+  .answers.locked button:not(.mine) { opacity: 0.5; }
+  .answers button.mine { box-shadow: 0 0 0 5px #d9a400, 0 0 0 7px #f3d36b, 0 0 0 12px var(--room-ink), 0 6px 12px #00000033; }
+  .answers.revealed button:not(.right) { opacity: 0.35; }
   .answers.revealed button.right { opacity: 1; }
-  .answers button .tag { font-size: 14px; background: rgba(0, 0, 0, 0.25); padding: 2px 8px; border-radius: 10px; }
+  .game-low { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px; font-weight: 700; padding: 0 6px; }
+  .game-low .error { min-height: 0; }
+  body.game .verdict { padding: 0; border: 0; background: none; font-size: 16px; display: block; }
+  body.game .me.score .dot { width: 18px; height: 18px; border-width: 2px; }
+  body.game .me.score strong { font-size: 14px; display: inline; margin-right: 8px; }
+  body.game .me.score .muted { color: inherit; opacity: .75; font-size: 14px; }
+  #turn { display: none; position: fixed; inset: 0; z-index: 100; background: #1f1d1a; color: #fff;
+          place-items: center; text-align: center; font-weight: 700; font-size: 20px; padding: 24px; }
+  @media (orientation: portrait) { body.game #turn { display: grid; } }
   .verdict { text-align: center; font-weight: 800; font-size: 22px; padding: 14px; }
   .verdict:empty { display: none; }
   .verdict.good { border-color: #2f9e57; color: #2f9e57; }
@@ -133,9 +146,11 @@
     <div class="timer"><div id="timerBar"></div></div>
     <p id="qtext"></p>
     <div class="answers" id="answers"></div>
-    <p class="error" id="playError"></p>
-    <div class="card verdict" id="verdict"></div>
-    <div class="me score"><span class="dot"></span><span><strong id="myName2"></strong><span class="muted" id="myScore"></span></span></div>
+    <div class="game-low">
+      <div class="card verdict" id="verdict"></div>
+      <p class="error" id="playError"></p>
+      <div class="me score"><span class="dot"></span><span><strong id="myName2"></strong><span class="muted" id="myScore"></span></span></div>
+    </div>
   </section>
 
   <section id="over" class="card" hidden>
@@ -151,6 +166,7 @@
   <label>Zoom <input type="range" id="zoom" min="1" max="4" step="0.01" value="1"></label>
   <div class="crop-row"><button class="secondary" id="cropCancel">Cancel</button><button class="primary" id="cropUse">Use this</button></div>
 </div>
+<div id="turn">Turn your phone sideways ↻</div>
 <script type="module" src="/phone/main.ts"></script>
 </body>
 </html>

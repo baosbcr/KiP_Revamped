@@ -2,7 +2,11 @@ import { socket, session, local } from '../net.ts';
 import { cropFace } from './crop.ts';
 import { askFullscreen } from './fullscreen.ts';
 import { phoneSettings } from './settings.ts';
-import { ANSWER_MS, ARENAS, PLAYER_COLORS, type GameView, type RoomState } from '../../shared/protocol.ts';
+import { gloopScreen } from './gloop.ts';
+import { freezeScreen } from './freeze.ts';
+import { nibblersScreen } from './nibblers.ts';
+import type { BombleScreen } from './bomble.ts';
+import { ANSWER_MS, ARENAS, PLAYER_COLORS, type Debuffs, type GameView, type RoomState } from '../../shared/protocol.ts';
 
 interface Seat { code: string; token: string; name: string }
 
@@ -20,6 +24,8 @@ phoneSettings();
 
 function show(id: 'join' | 'lobby' | 'playing' | 'over') {
   for (const s of ['join', 'lobby', 'playing', 'over']) $(s).hidden = s !== id;
+  document.body.classList.toggle('game', id === 'playing');
+  if (id !== 'playing') liftDebuffs();
 }
 
 function join(code: string, name: string, token?: string) {
@@ -138,11 +144,14 @@ function buildAnswers(g: GameView) {
     const shape = document.createElement('span');
     shape.className = 'shape';
     shape.textContent = ARENAS[i].shape;
-    const label = document.createElement('span');
-    label.textContent = text;
     const tag = document.createElement('span');
-    b.append(shape, label, tag);
-    b.onclick = () => pick(i);
+    tag.className = 'tag';
+    b.append(shape, text, tag); // the words as a bare text node: Nibblers eats into it
+    b.onclick = e => {
+      if (Date.now() < timedOut) return; // a bomb went off (its cover blocks taps too)
+      if (freeze.hit(b, e)) return; // the ice takes the tap until it shatters
+      pick(i);
+    };
     return b;
   }));
   shown = g.index;
@@ -153,6 +162,7 @@ function pick(choice: number) {
   if (!g || g.step !== 'question' || myChoice.index === g.index) return;
   myChoice = { index: g.index, choice }; // show it at once; the server confirms or refuses
   paintAnswers(g);
+  bombs?.calm(); // answered: the bombs go
   navigator.vibrate?.(30);
   socket.emit('player:answer', { index: g.index, choice }, r => {
     $('playError').textContent = r.ok ? '' : r.error;
@@ -184,6 +194,7 @@ function renderGame(state: RoomState, g: GameView) {
   if (state.phase === 'over') return renderOver(state, g);
 
   if (shown !== g.index) { buildAnswers(g); $('playError').textContent = ''; }
+  void wearDebuffs(g, g.debuffs[id] ?? {}, g.next[id] ?? {});
   $('qnum').textContent = `Question ${g.index + 1} of ${g.total}`;
   $('qcat').textContent = g.category;
   $('qtext').textContent = g.question;
@@ -218,6 +229,62 @@ function renderOver(state: RoomState, g: GameView) {
     return li;
   });
   $('standings').replaceChildren(...rows);
+}
+
+// ---- debuffs (DESIGN.md, Power Plays): they land with a question and last that question only ----
+// Bottom up: Nibblers' bites on the cards, the ice, Gloop's goo, then Bomble's bombs over everything.
+const cards = () => [...answerBtns.children] as HTMLElement[];
+const gloop = gloopScreen(cards);
+const freeze = freezeScreen(cards);
+const nibblers = nibblersScreen(cards);
+/** Bomble pulls in three.js, so it loads only once someone gets it. */
+let bombs: BombleScreen | undefined;
+let bombsLoading: Promise<BombleScreen> | undefined;
+const BOMB_TIMEOUT_S = 2; // my stand-in (the lab's); the game's real one is still to be set
+let timedOut = 0;
+let worn = -1; // the question the debuffs were put on for
+let barking = 0; // Bomble stacks barking between questions
+function loadBombs() {
+  return (bombsLoading ??= import('./bomble.ts').then(m => (bombs = m.bombleScreen({
+    timeout: BOMB_TIMEOUT_S,
+    onHit: () => { timedOut = Date.now() + BOMB_TIMEOUT_S * 1000; },
+  }))));
+}
+
+async function wearDebuffs(g: GameView, on: Debuffs, next: Debuffs) {
+  if (g.step === 'question' && worn !== g.index) {
+    worn = g.index;
+    barking = 0;
+    const answered = myChoice.index === g.index;
+    nibblers.set(on.nibblers ?? 0);
+    nibblers.cover();
+    freeze.set(answered ? 0 : on.freeze ?? 0);
+    freeze.cover();
+    gloop.set(answered ? 0 : on.gloop ?? 0);
+    gloop.cover();
+    if (on.bomble) {
+      const b = await loadBombs();
+      if (worn !== g.index || current?.step !== 'question') return; // it moved on while three.js loaded
+      b.set(on.bomble);
+      if (answered) b.calm(); else b.drop();
+    } else bombs?.set(0);
+  } else if (g.step !== 'question') {
+    if (worn === g.index) liftDebuffs();
+    // Bomble given for the next question: its dogs bark here between questions.
+    const want = next.bomble ?? 0;
+    if (want === barking) return;
+    barking = want;
+    if (want) (await loadBombs()).set(want);
+    else bombs?.set(0);
+  }
+}
+
+function liftDebuffs() {
+  worn = -1;
+  bombs?.stop();
+  gloop.clear();
+  freeze.clear();
+  nibblers.clear();
 }
 
 socket.on('game:mine', m => {

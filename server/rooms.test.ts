@@ -243,6 +243,27 @@ test('a phone gets its own answer back after a reload', () => {
   assert.deepEqual(rooms.mine(room, b.id), { index: 0, choice: null });
 });
 
+test('debuffs wait for the next question, stack with a cap, and last that question only', () => {
+  const { clock, rooms, room, a, b } = started([Q(), Q(), Q()]);
+  assert.deepEqual(rooms.giveDebuffs(room, 'a', { bomble: 2, gloop: 1 }).next, { bomble: 2, gloop: 1 }); // by name, any case
+  rooms.giveDebuffs(room, a.id, { bomble: 9, gloop: -1, freeze: 1.5 }); // capped, taken off, and junk ignored
+  assert.throws(() => rooms.giveDebuffs(room, 'nobody', { gloop: 1 }), /No player/);
+  let view = rooms.publicState(room, '').game!;
+  assert.deepEqual(view.debuffs, {}); // not on this question
+  assert.deepEqual(view.next, { [a.id]: { bomble: 5 } });
+
+  const nextQuestion = () => { for (const ms of [ANSWER_MS, REVEAL_MS, TALLY_MS]) { clock.t += ms; rooms.tick(room); } };
+  nextQuestion();
+  view = rooms.publicState(room, '').game!;
+  assert.equal(view.index, 1);
+  assert.deepEqual(view.debuffs, { [a.id]: { bomble: 5 } });
+  assert.deepEqual(view.next, {});
+  rooms.giveDebuffs(room, b.id, { nibblers: 1 });
+  nextQuestion();
+  view = rooms.publicState(room, '').game!;
+  assert.deepEqual(view.debuffs, { [b.id]: { nibblers: 1 } }); // a's are gone
+});
+
 test('questions: shuffled answers keep track of the right one, and the local pack is valid', () => {
   const seq = [0.9, 0.1, 0.5];
   let i = 0;

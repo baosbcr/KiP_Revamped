@@ -31,6 +31,12 @@ export const ARENAS = [
   { shape: '■', color: '#2f9e57' },
 ] as const;
 
+/** The debuffs a phone can carry into a question (Power Plays, DESIGN.md). Each is a stack count. */
+export const DEBUFFS = ['bomble', 'gloop', 'freeze', 'nibblers'] as const;
+export type Debuff = (typeof DEBUFFS)[number];
+export type Debuffs = Partial<Record<Debuff, number>>;
+export const MAX_STACKS = 5;
+
 /**
  * question: answers open, phones tap. reveal: characters walk to their arena, the right one lights up.
  * tally: the counters add this question's points.
@@ -58,6 +64,9 @@ export interface GameView {
   gained?: Record<string, number>;
   /** Totals. They include this question's points from the tally step on. */
   scores: Record<string, number>;
+  /** Debuffs on players for this question (they last one question), and those waiting for the next one. */
+  debuffs: Record<string, Debuffs>;
+  next: Record<string, Debuffs>;
 }
 
 export interface PublicPlayer {

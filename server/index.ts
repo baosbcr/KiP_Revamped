@@ -8,7 +8,7 @@ import { Server, type Socket } from 'socket.io';
 import { Rooms, RoomError, type Room } from './rooms.ts';
 import { questionsForGame } from './questions.ts';
 import { lanCert } from './lan-cert.ts';
-import { QUESTIONS_PER_GAME, type ClientToServer, type ServerToClient } from '../shared/protocol.ts';
+import { DEBUFFS, QUESTIONS_PER_GAME, type ClientToServer, type Debuffs, type ServerToClient } from '../shared/protocol.ts';
 
 const PORT = Number(process.env.PORT ?? 3000);
 const HTTPS_PORT = Number(process.env.HTTPS_PORT ?? 3443);
@@ -51,6 +51,47 @@ if (!isProd) app.get('/lab/debuffs', (req, res) => {
   }
   res.set('Cache-Control', 'no-store').json(labDebuffs);
 });
+
+// Debuffs in a real game, until Power Plays deliver them (dev only): GET /dev/debuff?player=Jo&bomble=2&gloop=1
+// adds stacks to that player's next question (negative takes them off), plus room=CODE when more than one game runs.
+// Plain GET /dev/debuff lists what's on and what's waiting.
+if (!isProd) app.get('/dev/debuff', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const q = (k: string) => (typeof req.query[k] === 'string' ? (req.query[k] as string) : undefined);
+  const code = q('room');
+  const live = rooms.all().filter(r => r.phase === 'playing');
+  const room = code ? rooms.get(code) : live.length === 1 ? live[0] : undefined;
+  if (!room) return void res.status(400).json({ error: code ? 'No game with that code.' : `${live.length} games running: add room=CODE.` });
+  const who = q('player');
+  if (who) {
+    const give: Debuffs = {};
+    for (const k of DEBUFFS) if (q(k) !== undefined) give[k] = Number(q(k));
+    try {
+      const r = rooms.giveDebuffs(room, who, give);
+      log(room, `debuffs for ${r.player} next question: ${JSON.stringify(r.next)}`);
+      broadcast(room);
+    } catch (err) {
+      return void res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+  }
+  const g = room.game!, name = (id: string) => room.players.find(p => p.id === id)?.name ?? id;
+  const named = (m: Map<string, Debuffs>) => Object.fromEntries([...m].map(([id, d]) => [name(id), d]));
+  res.json({ room: room.code, question: g.index + 1, step: g.step, now: named(g.debuffs), next: named(g.next) });
+});
+
+// Sensor check for any phone browser (dev only): open /dev/sensors on the phone over https, read what it sent
+// with GET /dev/sensors/last on the PC.
+const sensorReports: unknown[] = [];
+if (!isProd) {
+  app.get('/dev/sensors', (_req, res) =>
+    res.set('Cache-Control', 'no-store').sendFile(fileURLToPath(new URL('../scripts/sensor-test.html', import.meta.url))));
+  app.post('/dev/sensors', express.json({ limit: '200kb' }), (req, res) => {
+    sensorReports.push({ at: new Date().toISOString(), ...req.body });
+    console.log(`[sensors] ${req.body?.stage} from ${String(req.body?.ua).slice(0, 80)}`);
+    res.sendStatus(204);
+  });
+  app.get('/dev/sensors/last', (_req, res) => res.set('Cache-Control', 'no-store').json(sensorReports.slice(-6)));
+}
 
 if (isProd) {
   app.use(express.static(fileURLToPath(new URL('../dist/client/', import.meta.url))));

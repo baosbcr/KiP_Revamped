@@ -220,6 +220,7 @@ function renderGame(state: RoomState, g: GameView) {
   $('qbox').classList.toggle('done', g.step !== 'question');
 
   for (const p of state.players) avatars.get(p.id)?.setAnswered(g.step === 'question' && g.answered.includes(p.id));
+  wearDebuffs(state, g);
 
   if (g.step === 'question') {
     if (key !== staged) {
@@ -265,6 +266,23 @@ function renderGame(state: RoomState, g: GameView) {
 // ---- scoreboard (side panel) ----
 const shownScore = new Map<string, number>();
 let countAnim = 0;
+/**
+ * Debuffs on the characters (DESIGN.md, Power Plays). Freeze and Gloop show for the question they're on. Bomble's plane
+ * circles from the moment it's given, drops its nuke as the question comes up, and leaves when that question ends.
+ * Nibblers has no TV look yet.
+ */
+function wearDebuffs(state: RoomState, g: GameView | undefined) {
+  for (const p of state.players) {
+    const a = avatars.get(p.id);
+    if (!a) continue;
+    const on = g?.step === 'question' ? g.debuffs[p.id] ?? {} : {};
+    const next = g?.next[p.id] ?? {};
+    a.setCondition('freeze', on.freeze ?? 0);
+    a.setCondition('gloop', on.gloop ?? 0);
+    a.setCondition('bomble', Math.max(on.bomble ?? 0, next.bomble ?? 0));
+  }
+}
+
 function renderScores(state: RoomState, g: GameView, countUp: boolean) {
   const board = $('board');
   // Sorted by the totals before this question's points, so rows don't jump while counting.
@@ -366,9 +384,10 @@ function render(state: RoomState) {
       staged = '';
       arenas.show(false);
       for (const a of avatars.values()) a.setAnswered(false);
+      wearDebuffs(state, undefined);
     }
     renderLobby(state);
-  } else if (state.phase === 'over' && state.game) renderOver(state, state.game);
+  } else if (state.phase === 'over' && state.game) { wearDebuffs(state, undefined); renderOver(state, state.game); }
   else if (state.game) renderGame(state, state.game);
   frame();
 }

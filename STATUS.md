@@ -41,8 +41,13 @@ once 90% of a card is clean, silent) **Freeze** (`client/phone/freeze.ts`: an ic
 break) and **Nibblers** (`client/phone/nibblers.ts`: letters already eaten, a rat per card), so the debuffs can be tried together. The lab's only button is **New question**: the debuffs are set from
 the PC (`/lab/debuffs?bomble=&gloop=&freeze=&nibblers=`, dev only), and `scripts/phone-reload.mjs` reloads it on an Android
 phone over adb + Chrome remote debugging. On a PC the lab shows in a
-915 × 412 phone frame. Not in the real phone
-flow yet. The FX lab can also play one player's phone sounds. Boxes and conditions never overlap: `popBoxes` covers the stack and then the
+915 × 412 phone frame. **In the real game too** (2026-12-13): the phone's answer screen now uses the same tray
+cards, landscape. A debuff given to a player lands on their **next question and lasts that question only**; until Power
+Plays exist they're given from the PC: **`/dev/debuff?player=Name&bomble=1&gloop=1&freeze=2&nibblers=1`** (dev only;
+adds stacks, negative takes them off, `room=CODE` if more than one game runs; plain `/dev/debuff` shows what's on and
+waiting). The TV shows Freeze and Gloop on the character for that question, and Bomble's plane from the moment it's
+given (it drops its nuke as the question comes up). Nibblers has no TV look yet. Bomble loads (with three.js) only
+once a player gets it. A bomb's timeout is 2 s, my stand-in until the game sets one. The FX lab can also play one player's phone sounds. Boxes and conditions never overlap: `popBoxes` covers the stack and then the
 whole player in white smoke, swaps the boxes for their conditions inside it, and fades to reveal them (about 2 s). Try them at **`/fx.html`** (dev only). Not wired into the game yet, since
 boxes don't exist in the game yet. Open: nameplates sit over the boxes; Nibblers (Quaternius rat, to wire in) and Trade Offer have no look yet.
 

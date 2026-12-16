@@ -2,7 +2,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import * as G from './game.ts';
 import {
-  MASK_MAX_CHARS, MAX_PLAYERS, MIN_PLAYERS, NAME_MAX, PLAYER_COLORS, type Phase, type RoomState,
+  MASK_MAX_CHARS, MAX_PLAYERS, MIN_PLAYERS, NAME_MAX, PLAYER_COLORS, type Debuffs, type Phase, type RoomState,
 } from '../shared/protocol.ts';
 
 const MASK_DATA_URL = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
@@ -58,6 +58,9 @@ export class Rooms {
     this.rooms.set(code, room);
     return room;
   }
+
+  /** Every room (the dev routes pick the only running game when no code is given). */
+  all(): Room[] { return [...this.rooms.values()]; }
 
   get(code: string): Room | undefined {
     return this.rooms.get(cleanCode(code));
@@ -182,6 +185,14 @@ export class Rooms {
     if (r === 'over') room.phase = 'over';
     if (r === 'moved') this.closeIfAllIn(room); // nobody left to wait for (e.g. everyone dropped but one)
     return !!r;
+  }
+
+  /** Debuffs for a player (by id or name, any case) on their next question. Dev route only, until Power Plays. */
+  giveDebuffs(room: Room, who: string, give: Debuffs): { player: string; next: Debuffs } {
+    if (room.phase !== 'playing' || !room.game) throw new RoomError('No game running.');
+    const p = room.players.find(p => p.id === who || p.name.toLowerCase() === who.trim().toLowerCase());
+    if (!p) throw new RoomError(`No player called ${who}.`);
+    return { player: p.name, next: G.giveDebuffs(room.game, p.id, give) };
   }
 
   /** Back to the lobby with the same players, still locked in, so the host can start again at once. */

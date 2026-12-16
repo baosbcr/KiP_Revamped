@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<!-- Dev only, served at /dev/sensors: checks whether this phone's browser can read tilt and shake, and sends the
+     result back to the PC (GET /dev/sensors/last there). Open it over https on the LAN address. -->
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sensor test</title>
+<style>
+  body { font: 18px system-ui, sans-serif; margin: 0; padding: 20px; background: #bfe3c6; color: #1f3a27; }
+  button { font: inherit; font-size: 24px; padding: 18px 28px; border-radius: 14px; border: 0; background: #1f3a27; color: #fff; }
+  pre { white-space: pre-wrap; font-size: 15px; }
+</style></head>
+<body>
+<h2>Sensor test</h2>
+<p>Tap Start, allow motion if asked, then tilt and shake the phone for 10 seconds.</p>
+<button id="go">Start</button>
+<pre id="out"></pre>
+<script>
+const out = document.getElementById('out');
+const info = {
+  ua: navigator.userAgent,
+  secure: window.isSecureContext,
+  askOrient: typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function',
+  askMotion: typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function',
+  genericSensors: typeof window.Accelerometer === 'function',
+};
+const send = (stage, extra) => fetch('/dev/sensors', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ stage, ...info, ...extra }) }).catch(() => {});
+out.textContent = JSON.stringify(info, null, 1);
+send('opened');
+
+document.getElementById('go').onclick = async () => {
+  const perms = {};
+  try {
+    // Both asks start inside the tap, as Safari needs.
+    const asks = [];
+    if (info.askMotion) asks.push(DeviceMotionEvent.requestPermission().then(r => (perms.motion = r)));
+    if (info.askOrient) asks.push(DeviceOrientationEvent.requestPermission().then(r => (perms.orient = r)));
+    await Promise.all(asks);
+  } catch (err) { perms.error = String(err); }
+  send('asked', { perms });
+
+  let orient = 0, motion = 0, shakePeak = 0, spinPeak = 0, usedGravity = false;
+  const range = { alpha: [999, -999], beta: [999, -999], gamma: [999, -999] };
+  const steps = []; let step = { beta: null, gamma: null, shake: 0, spin: 0 };
+  const onOrient = e => {
+    orient++;
+    for (const k of ['alpha', 'beta', 'gamma']) if (e[k] != null) {
+      range[k][0] = Math.min(range[k][0], e[k]); range[k][1] = Math.max(range[k][1], e[k]);
+    }
+    step.beta = e.beta; step.gamma = e.gamma;
+  };
+  const onMotion = e => {
+    motion++;
+    let a = e.acceleration;
+    if (!a || a.x == null) { a = e.accelerationIncludingGravity; usedGravity = true; }
+    if (a && a.x != null) {
+      const m = Math.hypot(a.x, a.y, a.z) - (usedGravity ? 9.81 : 0);
+      shakePeak = Math.max(shakePeak, Math.abs(m)); step.shake = Math.max(step.shake, Math.abs(m));
+    }
+    const r = e.rotationRate;
+    if (r && r.alpha != null) {
+      const s = Math.hypot(r.alpha, r.beta, r.gamma);
+      spinPeak = Math.max(spinPeak, s); step.spin = Math.max(step.spin, s);
+    }
+  };
+  addEventListener('deviceorientation', onOrient);
+  addEventListener('devicemotion', onMotion);
+  const t0 = Date.now();
+  const tick = setInterval(() => {
+    const r = n => (n == null ? null : Math.round(n));
+    steps.push({ t: (Date.now() - t0) / 1000, beta: r(step.beta), gamma: r(step.gamma), shake: +step.shake.toFixed(1), spin: r(step.spin) });
+    out.textContent = `${Math.ceil(10 - (Date.now() - t0) / 1000)} s left\ntilt readings ${orient}, motion readings ${motion}\n`
+      + `tilt ${r(step.beta)} / ${r(step.gamma)}\nshake ${step.shake.toFixed(1)}  spin ${r(step.spin)}`;
+    step = { beta: step.beta, gamma: step.gamma, shake: 0, spin: 0 };
+  }, 500);
+  setTimeout(() => {
+    clearInterval(tick);
+    removeEventListener('deviceorientation', onOrient);
+    removeEventListener('devicemotion', onMotion);
+    const r = n => Math.round(n);
+    const result = { perms, orientEvents: orient, orientHz: r(orient / 10), motionEvents: motion, motionHz: r(motion / 10),
+      alpha: range.alpha.map(r), beta: range.beta.map(r), gamma: range.gamma.map(r),
+      shakePeak: +shakePeak.toFixed(1), shakeWithGravity: usedGravity, spinPeakDegPerS: r(spinPeak), steps };
+    send('done', result);
+    out.textContent = 'Done, sent to the PC.\n\n' + JSON.stringify(result, null, 1);
+  }, 10000);
+};
+</script>
+</body></html>
